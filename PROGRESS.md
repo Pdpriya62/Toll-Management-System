@@ -21,7 +21,7 @@ Environment note (2026-12-02): this Windows machine has no Docker, no PostgreSQL
 - [x] Immutable audit log: trigger in `schema.js` rejects UPDATE, DELETE and TRUNCATE on `audit_log` (tested in `smoke.test.js`). A DB superuser can still drop it.
 - [x] Input validation: `middleware/validate.js` (no new dependency) on lane, transaction, shift, rate and vehicle routes; bad input is 400, not 500. Plates normalized to `A-Z0-9` so spaced/lowercase plates match the blacklist. Unknown vehicle class is 400. Rates PATCH/DELETE now roll back before 404. Reports and auth routes not covered yet.
 - [ ] Plaza and lane CRUD.
-- [ ] Exceptions list on supervisor dashboard (resolve / void).
+- [x] Exceptions list on supervisor dashboard: `GET /api/transactions?status=EXCEPTION` (supervisor only), Resolve (to `SETTLED`) and Void (confirm dialog). Lane cards now show real revenue (was `count * 50`).
 - [x] Move `PATCH /api/lanes/:id/transition` to `/api/transactions/:id/transition` (`routes/transactions.js`); frontend `api.js` and simulator updated.
 
 ### P1b — camera / vision (dataset-driven)
@@ -56,3 +56,4 @@ Environment note (2026-12-02): this Windows machine has no Docker, no PostgreSQL
 ## Log
 - 2026-12-02: Created PROGRESS.md from the CLAUDE.md TODO. Started on P1/P2 items that can be tested without a database.
 - 2026-12-02: Done: OCR regex, transition route move, state-machine/role tests, login rate limit, VITE build arg, README, shift endpoints. 19 backend + 3 OCR tests pass. Nothing run against real Postgres (none installed).
+- 2026-12-02 (cont.): Added PGlite real-SQL smoke test. Fixed: ambiguous columns in lane transactions (500), missing `plaza_id` on transactions (empty reports), frontend build broken by a JSX error in `SupervisorReports.jsx`, rates 404 without rollback. Done: audit log trigger, input validation, exceptions list. 23 backend tests pass; frontend `vite build` passes.

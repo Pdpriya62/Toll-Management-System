@@ -65,11 +65,27 @@ test('shift, lane events, transitions, close and reports on real SQL', async () 
     const r = await call('GET', p, null, sup);
     assert.equal(r.status, 200);
   }
+  const shiftReport = (await call('GET', '/reports/shift?shiftId=' + shift.body.id, null, sup)).body;
+  assert.equal(shiftReport.shift.operator_name, 'operator');
+  assert.equal(shiftReport.shift.lane_number, 1);
+  assert.equal(shiftReport.reconciliation.cash.diff, -10);
   const daily = await call('GET', '/reports/daily?date=' + today, null, sup);
   assert.equal(daily.body.plazas[0].total_transactions, 4, 'daily report sees transactions');
   const csv = await fetch(base + '/reports/export/csv?fromDate=' + today + '&toDate=' + today, { headers: { Authorization: 'Bearer ' + sup } });
   const lines = (await csv.text()).trim().split(String.fromCharCode(10)); assert.equal(lines.length, 5, 'csv header + 4 rows');
   const tx = await call('GET', '/lanes/1/transactions', null, sup); assert.equal(tx.status, 200); assert.equal(tx.body.length, 4);
+});
+
+test('supervisor lists exceptions across lanes and resolves one', async () => {
+  const op = await login('operator', 'op123'), sup = await login('supervisor', 'admin123');
+  const t = (await call('POST', '/lanes/event', { laneId: 1, vehicleClass: 'CAR' }, op)).body;
+  for (const s of ['VALIDATED', 'AUTHORIZED', 'COMPLETED', 'EXCEPTION'])
+    assert.equal((await call('PATCH', '/transactions/' + t.id + '/transition', { status: s }, op)).status, 200, s);
+  assert.equal((await call('GET', '/transactions?status=EXCEPTION', null, op)).status, 403);
+  const list = await call('GET', '/transactions?status=EXCEPTION', null, sup);
+  assert.deepEqual(list.body.map((x) => x.id), [t.id]);
+  assert.equal((await call('PATCH', '/transactions/' + t.id + '/transition', { status: 'SETTLED' }, sup)).status, 200);
+  assert.equal((await call('GET', '/transactions?status=EXCEPTION', null, sup)).body.length, 0);
 });
 
 test('bad input gets 400, plates are normalized', async () => {

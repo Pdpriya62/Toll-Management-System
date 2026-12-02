@@ -5,10 +5,7 @@ import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContaine
 
 const COLORS = ['#3b82f6', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6'];
 
-function LaneCard({ lane, counts, onRefresh }) {
-  const total = counts.reduce((sum, c) => sum + Number(c.count), 0);
-  const revenue = counts.reduce((sum, c) => sum + (c.status === 'SETTLED' || c.status === 'COMPLETED' ? Number(c.count) * 50 : 0), 0);
-
+function LaneCard({ lane, counts, total, revenue }) {
   return (
     <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-5">
       <div className="flex items-center justify-between mb-3">
@@ -92,22 +89,74 @@ function PaymentModePie({ data }) {
   );
 }
 
+function ExceptionsList({ items, onAction, busyId }) {
+  return (
+    <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+      <div className="px-5 py-3 border-b border-gray-200">
+        <h3 className="font-semibold text-gray-800">Open Exceptions ({items.length})</h3>
+      </div>
+      {items.length === 0 ? (
+        <p className="p-5 text-gray-400">No open exceptions.</p>
+      ) : (
+        <div className="overflow-x-auto">
+          <table className="w-full">
+            <thead className="bg-gray-50">
+              <tr className="text-left text-sm text-gray-500">
+                <th className="p-3">ID</th>
+                <th className="p-3">Time</th>
+                <th className="p-3">Lane</th>
+                <th className="p-3">Vehicle</th>
+                <th className="p-3">Class</th>
+                <th className="p-3">Fee</th>
+                <th className="p-3">Operator</th>
+                <th className="p-3">Action</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-gray-200">
+              {items.map(t => (
+                <tr key={t.id} className="hover:bg-gray-50">
+                  <td className="p-3">#{t.id}</td>
+                  <td className="p-3 text-sm">{new Date(t.initiated_at).toLocaleString()}</td>
+                  <td className="p-3">{t.lane_number}</td>
+                  <td className="p-3 font-mono">{t.vehicle_number || '—'}</td>
+                  <td className="p-3">{t.vehicle_class}</td>
+                  <td className="p-3">₹{Number(t.fee).toLocaleString()}</td>
+                  <td className="p-3">{t.operator_name || '—'}</td>
+                  <td className="p-3 flex gap-2">
+                    <button onClick={() => onAction(t.id, 'SETTLED')} disabled={busyId === t.id} className="px-3 py-1 text-sm bg-green-600 text-white rounded hover:bg-green-700 disabled:opacity-50">Resolve</button>
+                    <button onClick={() => onAction(t.id, 'VOIDED')} disabled={busyId === t.id} className="px-3 py-1 text-sm bg-red-600 text-white rounded hover:bg-red-700 disabled:opacity-50">Void</button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  );
+}
+
 export default function SupervisorDashboard() {
   const [date, setDate] = useState(() => new Date().toISOString().split('T')[0]);
   const [dailyReport, setDailyReport] = useState(null);
   const [laneSummary, setLaneSummary] = useState(null);
   const [loading, setLoading] = useState(false);
+  const [exceptions, setExceptions] = useState([]);
+  const [busyId, setBusyId] = useState(null);
+  const [actionError, setActionError] = useState('');
   const { joinSupervisor, onTransactionCreated, onTransactionUpdated } = useSocket();
 
   const fetchReports = useCallback(async () => {
     setLoading(true);
     try {
-      const [daily, lanes] = await Promise.all([
+      const [daily, lanes, open] = await Promise.all([
         api.reports.daily(null, date),
         api.reports.laneSummary(null, null, date),
+        api.transactions.list('EXCEPTION'),
       ]);
       setDailyReport(daily);
       setLaneSummary(lanes);
+      setExceptions(open);
     } catch (err) { console.error(err); }
     finally { setLoading(false); }
   }, [date]);
@@ -122,6 +171,20 @@ export default function SupervisorDashboard() {
     const offUpdated = onTransactionUpdated(() => fetchReports());
     return () => { offCreated(); offUpdated(); };
   }, [onTransactionCreated, onTransactionUpdated, fetchReports]);
+
+  const handleException = async (id, status) => {
+    if (status === 'VOIDED' && !window.confirm(`Void transaction #${id}? This cannot be undone.`)) return;
+    setBusyId(id);
+    setActionError('');
+    try {
+      await api.lanes.transition(id, status);
+      await fetchReports();
+    } catch (err) {
+      setActionError(err.message);
+    } finally {
+      setBusyId(null);
+    }
+  };
 
   const plazaData = dailyReport?.plazas || [];
   const laneData = laneSummary?.lanes || [];
@@ -175,12 +238,16 @@ export default function SupervisorDashboard() {
         </div>
       </div>
 
+      {/* Exceptions */}
+      {actionError && <p role="alert" className="text-red-600">{actionError}</p>}
+      <ExceptionsList items={exceptions} onAction={handleException} busyId={busyId} />
+
       {/* Lane Status Cards */}
       <div>
         <h2 className="text-lg font-semibold text-gray-800 mb-3">Lane Status (Live)</h2>
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
           {laneData.map(lane => (
-            <LaneCard key={lane.lane_id} lane={{ lane_number: lane.lane_number, status: 'open' }} counts={[
+            <LaneCard key={lane.lane_id} lane={{ lane_number: lane.lane_number, status: 'open' }} total={Number(lane.total_transactions || 0)} revenue={Number(lane.total_revenue || 0)} counts={[
               { status: 'COMPLETED', count: lane.completed },
               { status: 'SETTLED', count: lane.settled },
               { status: 'EXCEPTION', count: lane.exceptions },

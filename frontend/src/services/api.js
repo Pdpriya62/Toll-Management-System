@@ -19,6 +19,9 @@ export const api = {
     listUsers: () => request('/api/auth/users'),
     createUser: (data) => request('/api/auth/users', { method: 'POST', body: JSON.stringify(data) }),
   },
+  transactions: {
+    list: (status) => request(`/api/transactions?status=${status}`),
+  },
   lanes: {
     event: (laneId, vehicleClass, vehicleNumber, paymentMode, evidenceRef) =>
       request('/api/lanes/event', { method: 'POST', body: JSON.stringify({ laneId, vehicleClass, vehicleNumber, paymentMode, evidenceRef }) }),
