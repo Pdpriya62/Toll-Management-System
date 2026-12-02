@@ -39,7 +39,7 @@ Environment note (2026-12-02): this Windows machine has no Docker, no PostgreSQL
 - [ ] GitHub Actions CI (lint + test).
 - [ ] Real migrations (node-pg-migrate) instead of startup `CREATE TABLE IF NOT EXISTS`.
 - [x] Rate limit `/api/auth/login`: 10 failed tries per IP+username per 15 min, then 429 (in-memory).
-- [ ] `VITE_API_BASE` is read at build time; pass as Docker build arg, not runtime env.
+- [x] `VITE_API_BASE` passed as Docker build arg (`frontend/Dockerfile` `ARG`, compose `build.args`).
 - [ ] Rename `README (2).md` to `README.md`; document real run steps and logins.
 
 ### P3 — HLD stretch
