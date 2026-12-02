@@ -46,3 +46,4 @@ venv/
 # Datasets and captured evidence (large, licensed, contain real plate numbers)
 datasets/
 evidence/
+.pytest_cache/

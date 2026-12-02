@@ -42,51 +42,7 @@ Privacy: real plate numbers are personal data. Keep dataset images out of git, R
 - Status changes go through `transitionTransaction` only; every change writes an audit row.
 
 ## TODO
-
-### P0 — broken / unsafe
-- [x] Merge duplicate schema (`config/init-db.js` deleted; `models/schema.js` now has `users.full_name`, `transactions.updated_at`, `transactions.shift_id`, `shifts`, `audit_log.entity_type/entity_id`, seed users).
-- [x] Lock account creation: public `/register` removed; `GET/POST /api/auth/users` supervisor-only, password min 8 chars. Tests in `backend/test/auth.test.js` (`npm test`).
-- [x] `JWT_SECRET` and `DB_PASSWORD` come from `.env` only (`.env.example`, `backend/.env.example`); backend throws on startup if `JWT_SECRET` is missing; compose refuses to start without both. Old hardcoded values remain in git history but are no longer used.
-- [x] CORS limited to `CORS_ORIGIN` (default `http://localhost:5173`, comma-separated) in backend, Socket.io and ocr-service.
-- [x] Add routes the frontend called but backend lacked: `/api/auth/change-password`, `GET/POST /api/auth/users`. (No UI uses them yet — add a user-management page.)
-- [ ] End-to-end smoke run: compose up, login, simulator, transaction to `SETTLED`, dashboard updates.
-
-### P1 — half-built features
-- [ ] Shift open/close endpoints (`POST /shifts/open`, `/shifts/:id/close`) with declared-vs-system cash; set `transactions.shift_id`.
-- [ ] Wire OCR into the operator console (upload/capture, auto-fill `vehicle_number`).
-- [ ] Fix OCR regex: `INDIAN_PLATE_PATTERN` is anchored `^…$`, so OCR noise breaks matches.
-- [ ] Immutable audit log (trigger or `REVOKE UPDATE, DELETE`).
-- [ ] Input validation (zod / express-validator) on lane, rate, vehicle routes.
-- [ ] Plaza and lane CRUD.
-- [ ] Exceptions list on supervisor dashboard (resolve / void).
-- [ ] Move `PATCH /api/lanes/:id/transition` to `/api/transactions/:id/transition` (it takes a transaction id).
-
-### P1b — camera / vision (dataset-driven)
-- [x] Download test datasets (`scripts/fetch_datasets.py`).
-- [ ] OpenCV plate localisation in `ocr-service` (`opencv-python-headless`): gray, bilateral, Canny, 4-corner contour, crop, Otsu; Tesseract `--psm 7`; return `bbox`.
-- [ ] Save plate crop to `evidence/<uuid>.jpg`, return path as `evidence_ref`.
-- [ ] Simulator mode: pick image from `datasets/plates/`, call `/ocr`, post lane event with OCR plate + evidence.
-- [ ] Video source: `cv2.VideoCapture` on a file in `datasets/videos/`, sample every N frames.
-- [ ] Browser camera in operator console (`getUserMedia`) + upload-photo fallback; nginx `location /ocr/` proxy to `ocr-service:8001`.
-- [ ] Vehicle class from image (YOLOv8 COCO) mapped to rate classes; flag mismatch vs operator-chosen class.
-- [ ] Accuracy script: run `datasets/plates` through `/ocr`, compare with `labels.csv`, report exact-match % and character accuracy.
-- [ ] Synthetic Indian plate generator (PIL + blur/tilt/noise) for publishable demos and blacklist cases.
-- [ ] Seed 2–3 dataset plates into blacklist/exempt for demo.
-
-### P2 — quality
-- [ ] Tests: `TRANSITIONS`, `calculateFee`, role guards (operator gets 403 on `POST /api/rates`).
-- [ ] GitHub Actions CI (lint + test).
-- [ ] Real migrations (node-pg-migrate) instead of startup `CREATE TABLE IF NOT EXISTS`.
-- [ ] Rate limit `/api/auth/login`.
-- [ ] `VITE_API_BASE` is read at build time; pass as Docker build arg, not runtime env.
-- [ ] Rename `README (2).md` to `README.md`; document real run steps and logins.
-
-### P3 — HLD stretch
-- [ ] Blacklist hit flow in operator UI (alert, barrier stays closed).
-- [ ] Offline queue and replay on DB reconnect.
-- [ ] Monthly pass; return journey detection.
-- [ ] Device health page (simulator heartbeats).
-- [ ] FASTag mock wallet debit.
+Checklist and session log live in `PROGRESS.md`. Update it when an item is done.
 
 ## History
 Older attempts (`toll/` static HTML prototype, `toll.2/` admin+transporter portal with FastAPI auth) and the duplicate HLD `.docx` were moved to the Windows Recycle Bin on 2026-11-12.
