@@ -10,6 +10,7 @@ import SupervisorRates from './pages/supervisor/SupervisorRates';
 import SupervisorReports from './pages/supervisor/SupervisorReports';
 import SupervisorVehicles from './pages/supervisor/SupervisorVehicles';
 import SupervisorPlazas from './pages/supervisor/SupervisorPlazas';
+import SupervisorDevices from './pages/supervisor/SupervisorDevices';
 
 function PrivateRoute({ children, allowedRoles }) {
   const { user, loading } = useAuth();
@@ -48,6 +49,7 @@ function AppRoutes() {
         <Route path="reports" element={<SupervisorReports />} />
         <Route path="vehicles" element={<SupervisorVehicles />} />
         <Route path="plazas" element={<SupervisorPlazas />} />
+        <Route path="devices" element={<SupervisorDevices />} />
       </Route>
       <Route path="/" element={<Navigate to={user?.role === 'supervisor' ? '/supervisor' : '/operator'} replace />} />
       <Route path="*" element={<Navigate to="/login" replace />} />

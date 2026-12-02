@@ -13,14 +13,14 @@ const query = async (sql, params) => {
 const B = '../src';
 // shortcut: one shared connection, so tests must run requests one at a time.
 mock.module(B + '/config/db.js', { namedExports: { query, pool: {}, getClient: async () => ({ query, release() {} }) } });
-mock.module(B + '/sockets/lane.js', { namedExports: { emitLaneEvent() {}, initSocket() {}, getIO() {} } });
+mock.module(B + '/sockets/lane.js', { namedExports: { emitLaneEvent() {}, emitSupervisorEvent() {}, initSocket() {}, getIO() {} } });
 
 const { initSchema, seedData } = await import(B + '/models/schema.js');
 await initSchema(); await seedData();
 await initSchema(); // second start must not fail
 
 const app = express(); app.use(express.json());
-for (const r of ['auth', 'lanes', 'transactions', 'shifts', 'rates', 'reports', 'vehicles', 'plazas'])
+for (const r of ['auth', 'lanes', 'transactions', 'shifts', 'rates', 'reports', 'vehicles', 'plazas', 'devices'])
   app.use('/api/' + r, (await import(B + '/routes/' + r + '.js')).default);
 const server = app.listen(0);
 const base = 'http://localhost:' + server.address().port + '/api';
@@ -139,6 +139,20 @@ test('plaza and lane management; closed lanes refuse vehicles', async () => {
   assert.equal((await call('POST', '/lanes/event', { laneId: 9999, vehicleClass: 'CAR' }, op)).status, 404);
   assert.equal((await call('PATCH', '/plazas/lanes/' + lane.body.id, { status: 'OPEN' }, sup)).status, 200);
   assert.equal((await call('POST', '/lanes/event', { laneId: lane.body.id, vehicleClass: 'CAR' }, op)).status, 400, 'no rate card on new plaza');
+});
+
+test('device heartbeats show online; stale ones show offline', async () => {
+  const op = await login('operator', 'op123'), sup = await login('supervisor', 'admin123');
+  const hb = (body) => call('POST', '/devices/heartbeat', { laneId: 1, type: 'CAMERA', ...body }, op);
+  assert.equal((await hb({ deviceId: 'lane1-cam' })).body.online, true);
+  assert.equal((await hb({ deviceId: 'lane1-cam', status: 'DEGRADED', detail: 'low light' })).body.status, 'DEGRADED');
+  assert.equal((await hb({ deviceId: 'bad id!' })).status, 400);
+  assert.equal((await hb({ deviceId: 'x', type: 'TOASTER' })).status, 400);
+  assert.equal((await hb({ deviceId: 'x', laneId: 9999 })).status, 404);
+  await query("UPDATE devices SET last_seen = NOW() - INTERVAL '5 minutes' WHERE id = 'lane1-cam'", []);
+  assert.equal((await call('GET', '/devices', null, op)).status, 403);
+  const list = (await call('GET', '/devices', null, sup)).body;
+  assert.equal(list.find((d) => d.id === 'lane1-cam').online, false);
 });
 
 test('bad input gets 400, plates are normalized', async () => {

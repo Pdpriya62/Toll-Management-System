@@ -53,7 +53,7 @@ Environment note (2026-12-02): this Windows machine has no Docker, no PostgreSQL
 - [x] Blacklist and exempt enforced on `POST /api/lanes/event`: blacklisted plate is created as `EXCEPTION` with `exception_reason` (operator sees alert; only a supervisor can settle or void an `EXCEPTION`); listed exempt plate becomes `EXEMPT` with fee 0; `EXEMPT` refused for unlisted plates. Operator card gets a "Next vehicle" button (the form never came back before) and a `React.Fragment` crash fix.
 - [ ] Offline queue and replay on DB reconnect.
 - [ ] Monthly pass; return journey detection.
-- [ ] Device health page (simulator heartbeats).
+- [x] Device health: `migrations/002_devices.sql`, `POST /api/devices/heartbeat`, `GET /api/devices` (offline after 30 s without heartbeat), Devices page (polls every 5 s). Simulator reports camera/RFID/barrier every 10 s.
 - [ ] FASTag mock wallet debit.
 
 ## Log

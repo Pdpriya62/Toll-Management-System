@@ -114,6 +114,30 @@ function connectSocket() {
   });
 }
 
+// Lane devices report health every 10 s; the camera sometimes reports low light.
+const DEVICES = [['CAMERA', 'cam'], ['RFID', 'rfid'], ['BARRIER', 'barrier']];
+async function sendHeartbeats() {
+  for (const [type, name] of DEVICES) {
+    const degraded = type === 'CAMERA' && Math.random() < 0.1;
+    try {
+      const res = await fetch(`${API_BASE}/api/devices/heartbeat`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${authToken}` },
+        body: JSON.stringify({
+          deviceId: `lane${LANE_ID}-${name}`,
+          type,
+          laneId: LANE_ID,
+          status: degraded ? 'DEGRADED' : 'OK',
+          detail: degraded ? 'Low light' : undefined,
+        }),
+      });
+      if (!res.ok) console.error('Heartbeat failed:', (await res.json()).error);
+    } catch (err) {
+      console.error('Heartbeat error:', err.message);
+    }
+  }
+}
+
 async function simulateVehicle() {
   const vehicleClass = pick(vehicleClasses);
   const paymentMode = pick(paymentModes);
@@ -170,6 +194,8 @@ async function run() {
   try {
     await login();
     connectSocket();
+    await sendHeartbeats();
+    setInterval(sendHeartbeats, 10000);
 
     console.log('\nStarting simulation... Press Ctrl+C to stop\n');
 

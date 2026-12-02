@@ -41,6 +41,9 @@ export const api = {
     addLane: (plazaId, laneNumber) => request(`/api/plazas/${plazaId}/lanes`, { method: 'POST', body: JSON.stringify({ laneNumber }) }),
     setLaneStatus: (laneId, status) => request(`/api/plazas/lanes/${laneId}`, { method: 'PATCH', body: JSON.stringify({ status }) }),
   },
+  devices: {
+    list: () => request('/api/devices'),
+  },
   shifts: {
     current: () => request('/api/shifts/current'),
     open: (laneId) => request('/api/shifts/open', { method: 'POST', body: JSON.stringify({ laneId }) }),
