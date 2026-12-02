@@ -13,7 +13,8 @@ Environment note (2026-12-02): this Windows machine has no Docker, no PostgreSQL
 - [ ] **(blocked: env)** End-to-end smoke run: compose up, login, simulator, transaction to `SETTLED`, dashboard updates.
 
 ### P1 — half-built features
-- [ ] Shift open/close endpoints (`POST /shifts/open`, `/shifts/:id/close`) with declared-vs-system cash; set `transactions.shift_id`.
+- [x] Shift endpoints in `routes/shifts.js`: `POST /api/shifts/open`, `GET /api/shifts/current`, `POST /api/shifts/:id/close` (declared vs system cash/QR, variance). One open shift per operator (partial unique index). New transactions get `shift_id` of the operator's open shift. Tests in `test/shifts.test.js`. SQL not yet run against real Postgres.
+- [ ] Shift UI in operator console (open/close, declared cash form).
 - [ ] Wire OCR into the operator console (upload/capture, auto-fill `vehicle_number`).
 - [x] Fix OCR regex: `INDIAN_PLATE_PATTERN` unanchored so plates inside OCR noise still match. Tests: `cd ocr-service && python -m pytest`.
 - [ ] Immutable audit log (trigger or `REVOKE UPDATE, DELETE`).
@@ -51,3 +52,4 @@ Environment note (2026-12-02): this Windows machine has no Docker, no PostgreSQL
 
 ## Log
 - 2026-12-02: Created PROGRESS.md from the CLAUDE.md TODO. Started on P1/P2 items that can be tested without a database.
+- 2026-12-02: Done: OCR regex, transition route move, state-machine/role tests, login rate limit, VITE build arg, README, shift endpoints. 19 backend + 3 OCR tests pass. Nothing run against real Postgres (none installed).

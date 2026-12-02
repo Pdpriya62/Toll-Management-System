@@ -35,8 +35,8 @@ export async function processTransaction({ laneId, vehicleClass, vehicleNumber, 
     await client.query('BEGIN');
 
     const result = await client.query(
-      `INSERT INTO transactions (lane_id, vehicle_class, vehicle_number, fee, payment_mode, evidence_ref, operator_id, status)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, 'INITIATED')
+      `INSERT INTO transactions (lane_id, vehicle_class, vehicle_number, fee, payment_mode, evidence_ref, operator_id, shift_id, status)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, (SELECT id FROM shifts WHERE operator_id = $7 AND status = 'open'), 'INITIATED')
        RETURNING *`,
       [laneId, vehicleClass, vehicleNumber, fee, paymentMode, evidenceRef, operatorId]
     );

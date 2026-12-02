@@ -106,6 +106,7 @@ export async function initSchema() {
     CREATE INDEX IF NOT EXISTS idx_transactions_lane_time ON transactions(lane_id, initiated_at);
     CREATE INDEX IF NOT EXISTS idx_transactions_status ON transactions(status);
     CREATE INDEX IF NOT EXISTS idx_audit_log_entity ON audit_log(entity_type, entity_id);
+    CREATE UNIQUE INDEX IF NOT EXISTS one_open_shift_per_operator ON shifts(operator_id) WHERE status = 'open';
   `;
 
   await query(schema);
