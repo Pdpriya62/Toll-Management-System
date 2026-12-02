@@ -15,7 +15,7 @@ Environment note (2026-12-02): this Windows machine has no Docker, no PostgreSQL
 
 ### P1 — half-built features
 - [x] Shift endpoints in `routes/shifts.js`: `POST /api/shifts/open`, `GET /api/shifts/current`, `POST /api/shifts/:id/close` (declared vs system cash/QR, variance). One open shift per operator (partial unique index). New transactions get `shift_id` of the operator's open shift. Tests in `test/shifts.test.js`. SQL verified by the PGlite smoke test.
-- [ ] Shift UI in operator console (open/close, declared cash form).
+- [x] Shift UI in operator console (`ShiftPanel` in `OperatorLane.jsx`): open, close with declared cash/QR, shows variance. Builds; not clicked through in a browser yet. Lane status badge fixed (`OPEN` vs `open`).
 - [ ] Wire OCR into the operator console (upload/capture, auto-fill `vehicle_number`).
 - [x] Fix OCR regex: `INDIAN_PLATE_PATTERN` unanchored so plates inside OCR noise still match. Tests: `cd ocr-service && python -m pytest`.
 - [x] Immutable audit log: trigger in `schema.js` rejects UPDATE, DELETE and TRUNCATE on `audit_log` (tested in `smoke.test.js`). A DB superuser can still drop it.

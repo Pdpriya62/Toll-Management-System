@@ -133,6 +133,90 @@ function TransactionList({ transactions, onTransition }) {
   );
 }
 
+function ShiftPanel({ laneId }) {
+  const [shift, setShift] = useState(null);
+  const [closed, setClosed] = useState(null);
+  const [cash, setCash] = useState('');
+  const [qr, setQr] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    api.shifts.current().then(setShift).catch(err => setError(err.message));
+  }, []);
+
+  const run = async (fn) => {
+    setBusy(true);
+    setError('');
+    try { await fn(); } catch (err) { setError(err.message); } finally { setBusy(false); }
+  };
+
+  const open = () => run(async () => {
+    setShift(await api.shifts.open(laneId));
+    setClosed(null);
+  });
+
+  const close = (e) => {
+    e.preventDefault();
+    run(async () => {
+      setClosed(await api.shifts.close(shift.id, Number(cash), Number(qr || 0)));
+      setShift(null);
+      setCash('');
+      setQr('');
+    });
+  };
+
+  const money = (v) => `₹${Number(v).toFixed(2)}`;
+  const variance = (v) => (
+    <span className={v === 0 ? 'text-green-700' : 'text-red-700'}>{v > 0 ? '+' : ''}{money(v)}</span>
+  );
+
+  return (
+    <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-4">
+      {error && <p role="alert" className="text-red-700 text-sm mb-2">{error}</p>}
+      {shift ? (
+        <form onSubmit={close} className="flex flex-wrap items-end gap-4">
+          <div>
+            <h2 className="font-semibold text-gray-800">Shift #{shift.id} open</h2>
+            <p className="text-sm text-gray-500">Since {new Date(shift.started_at).toLocaleString()}</p>
+          </div>
+          <label className="text-sm text-gray-700">
+            Declared cash (₹)
+            <input type="number" min="0" step="0.01" required value={cash} onChange={e => setCash(e.target.value)}
+              className="block w-36 px-3 py-2 border border-gray-300 rounded-lg" />
+          </label>
+          <label className="text-sm text-gray-700">
+            Declared QR (₹)
+            <input type="number" min="0" step="0.01" value={qr} onChange={e => setQr(e.target.value)}
+              className="block w-36 px-3 py-2 border border-gray-300 rounded-lg" />
+          </label>
+          <button type="submit" disabled={busy} className="px-4 py-2 bg-gray-800 text-white rounded-lg hover:bg-gray-900 disabled:opacity-50">
+            Close shift
+          </button>
+        </form>
+      ) : (
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <h2 className="font-semibold text-gray-800">No open shift</h2>
+            <p className="text-sm text-gray-500">Transactions are only counted toward a shift while one is open.</p>
+          </div>
+          <button onClick={open} disabled={busy} className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50">
+            Open shift
+          </button>
+        </div>
+      )}
+      {closed && (
+        <div className="mt-3 text-sm text-gray-700 grid grid-cols-2 md:grid-cols-4 gap-2">
+          <span>Shift #{closed.id} closed</span>
+          <span>Cash: {money(closed.declared_cash)} declared / {money(closed.system_cash)} system</span>
+          <span>Cash variance: {variance(closed.cash_variance)}</span>
+          <span>QR variance: {variance(closed.qr_variance)}</span>
+        </div>
+      )}
+    </div>
+  );
+}
+
 export default function OperatorLane() {
   const [laneId, setLaneId] = useState(1);
   const [currentTxn, setCurrentTxn] = useState(null);
@@ -217,12 +301,14 @@ export default function OperatorLane() {
             >
               <option value={1}>Lane 1</option>
             </select>
-            <span className={`px-3 py-1 rounded-full text-sm font-medium ${laneStatus?.status === 'open' ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'}`}>
+            <span className={`px-3 py-1 rounded-full text-sm font-medium ${laneStatus?.status?.toUpperCase() === 'OPEN' ?'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'}`}>
               {laneStatus?.status || 'Unknown'}
             </span>
           </div>
         </div>
       </div>
+
+      <ShiftPanel laneId={laneId} />
 
       {error && <div className="bg-red-50 border border-red-200 text-red-700 p-3 rounded-lg text-sm">{error}</div>}
 

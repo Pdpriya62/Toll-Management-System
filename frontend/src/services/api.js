@@ -22,6 +22,12 @@ export const api = {
   transactions: {
     list: (status) => request(`/api/transactions?status=${status}`),
   },
+  shifts: {
+    current: () => request('/api/shifts/current'),
+    open: (laneId) => request('/api/shifts/open', { method: 'POST', body: JSON.stringify({ laneId }) }),
+    close: (id, declaredCash, declaredQr) =>
+      request(`/api/shifts/${id}/close`, { method: 'POST', body: JSON.stringify({ declaredCash, declaredQr }) }),
+  },
   lanes: {
     event: (laneId, vehicleClass, vehicleNumber, paymentMode, evidenceRef) =>
       request('/api/lanes/event', { method: 'POST', body: JSON.stringify({ laneId, vehicleClass, vehicleNumber, paymentMode, evidenceRef }) }),
