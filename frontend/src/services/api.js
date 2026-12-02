@@ -29,7 +29,7 @@ export const api = {
     },
     summary: (laneId, date) => request(`/api/lanes/${laneId}/summary?date=${date}`),
     transition: (id, status, evidenceRef) =>
-      request(`/api/lanes/${id}/transition`, { method: 'PATCH', body: JSON.stringify({ status, evidenceRef }) }),
+      request(`/api/transactions/${id}/transition`, { method: 'PATCH', body: JSON.stringify({ status, evidenceRef }) }),
   },
   rates: {
     list: (plazaId) => request(`/api/rates?plazaId=${plazaId || ''}`),

@@ -5,6 +5,7 @@ import dotenv from 'dotenv';
 
 import authRoutes from './routes/auth.js';
 import laneRoutes from './routes/lanes.js';
+import transactionRoutes from './routes/transactions.js';
 import rateRoutes from './routes/rates.js';
 import reportRoutes from './routes/reports.js';
 import vehicleRoutes from './routes/vehicles.js';
@@ -22,6 +23,7 @@ app.use(express.json());
 
 app.use('/api/auth', authRoutes);
 app.use('/api/lanes', laneRoutes);
+app.use('/api/transactions', transactionRoutes);
 app.use('/api/rates', rateRoutes);
 app.use('/api/reports', reportRoutes);
 app.use('/api/vehicles', vehicleRoutes);

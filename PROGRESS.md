@@ -20,7 +20,7 @@ Environment note (2026-12-02): this Windows machine has no Docker, no PostgreSQL
 - [ ] Input validation (zod / express-validator) on lane, rate, vehicle routes.
 - [ ] Plaza and lane CRUD.
 - [ ] Exceptions list on supervisor dashboard (resolve / void).
-- [ ] Move `PATCH /api/lanes/:id/transition` to `/api/transactions/:id/transition` (it takes a transaction id).
+- [x] Move `PATCH /api/lanes/:id/transition` to `/api/transactions/:id/transition` (`routes/transactions.js`); frontend `api.js` and simulator updated.
 
 ### P1b — camera / vision (dataset-driven)
 - [x] Download test datasets (`scripts/fetch_datasets.py`).
@@ -35,7 +35,7 @@ Environment note (2026-12-02): this Windows machine has no Docker, no PostgreSQL
 - [ ] Seed 2–3 dataset plates into blacklist/exempt for demo.
 
 ### P2 — quality
-- [ ] Tests: `TRANSITIONS`, `calculateFee`, role guards (operator gets 403 on `POST /api/rates`).
+- [x] Tests: `TRANSITIONS`, `calculateFee`, role guards (operator gets 403 on `POST /api/rates`). In `backend/test/transactions.test.js`.
 - [ ] GitHub Actions CI (lint + test).
 - [ ] Real migrations (node-pg-migrate) instead of startup `CREATE TABLE IF NOT EXISTS`.
 - [ ] Rate limit `/api/auth/login`.

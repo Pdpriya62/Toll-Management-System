@@ -54,7 +54,7 @@ async function sendLaneEvent(vehicleClass, vehicleNumber, paymentMode) {
 }
 
 async function transitionTransaction(transactionId, status) {
-  const res = await fetch(`${API_BASE}/api/lanes/${transactionId}/transition`, {
+  const res = await fetch(`${API_BASE}/api/transactions/${transactionId}/transition`, {
     method: 'PATCH',
     headers: {
       'Content-Type': 'application/json',
