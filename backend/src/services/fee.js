@@ -35,8 +35,8 @@ export async function processTransaction({ laneId, vehicleClass, vehicleNumber, 
     await client.query('BEGIN');
 
     const result = await client.query(
-      `INSERT INTO transactions (lane_id, vehicle_class, vehicle_number, fee, payment_mode, evidence_ref, operator_id, shift_id, status)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, (SELECT id FROM shifts WHERE operator_id = $7 AND status = 'open'), 'INITIATED')
+      `INSERT INTO transactions (plaza_id, lane_id, vehicle_class, vehicle_number, fee, payment_mode, evidence_ref, operator_id, shift_id, status)
+       VALUES ((SELECT plaza_id FROM lanes WHERE id = $1), $1, $2, $3, $4, $5, $6, $7, (SELECT id FROM shifts WHERE operator_id = $7 AND status = 'open'), 'INITIATED')
        RETURNING *`,
       [laneId, vehicleClass, vehicleNumber, fee, paymentMode, evidenceRef, operatorId]
     );
@@ -116,19 +116,19 @@ export async function getTransactions(filters = {}) {
   let paramIdx = 1;
 
   if (filters.laneId) {
-    where += ` AND lane_id = $${paramIdx++}`;
+    where += ` AND t.lane_id = $${paramIdx++}`;
     params.push(filters.laneId);
   }
   if (filters.status) {
-    where += ` AND status = $${paramIdx++}`;
+    where += ` AND t.status = $${paramIdx++}`;
     params.push(filters.status);
   }
   if (filters.fromDate) {
-    where += ` AND initiated_at >= $${paramIdx++}`;
+    where += ` AND t.initiated_at >= $${paramIdx++}`;
     params.push(filters.fromDate);
   }
   if (filters.toDate) {
-    where += ` AND initiated_at <= $${paramIdx++}`;
+    where += ` AND t.initiated_at <= $${paramIdx++}`;
     params.push(filters.toDate);
   }
 

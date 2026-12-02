@@ -10,10 +10,11 @@ Environment note (2026-12-02): this Windows machine has no Docker, no PostgreSQL
 - [x] `JWT_SECRET` and `DB_PASSWORD` come from `.env` only (`.env.example`, `backend/.env.example`); backend throws on startup if `JWT_SECRET` is missing; compose refuses to start without both. Old hardcoded values remain in git history but are no longer used.
 - [x] CORS limited to `CORS_ORIGIN` (default `http://localhost:5173`, comma-separated) in backend, Socket.io and ocr-service.
 - [x] Add routes the frontend called but backend lacked: `/api/auth/change-password`, `GET/POST /api/auth/users`. (No UI uses them yet — add a user-management page.)
-- [ ] **(blocked: env)** End-to-end smoke run: compose up, login, simulator, transaction to `SETTLED`, dashboard updates.
+- [x] Backend smoke run on real SQL: `backend/test/smoke.test.js` runs schema, seed, login, shift open/close, lane events, transitions to `SETTLED`, reports and CSV against PGlite (in-process Postgres). Found and fixed: `GET /lanes/:id/transactions` 500 (ambiguous `lane_id`/`status`), transactions never got `plaza_id` (daily report and CSV were empty).
+- [ ] **(blocked: env)** Full compose run: frontend, Socket.io live updates, simulator, OCR container.
 
 ### P1 — half-built features
-- [x] Shift endpoints in `routes/shifts.js`: `POST /api/shifts/open`, `GET /api/shifts/current`, `POST /api/shifts/:id/close` (declared vs system cash/QR, variance). One open shift per operator (partial unique index). New transactions get `shift_id` of the operator's open shift. Tests in `test/shifts.test.js`. SQL not yet run against real Postgres.
+- [x] Shift endpoints in `routes/shifts.js`: `POST /api/shifts/open`, `GET /api/shifts/current`, `POST /api/shifts/:id/close` (declared vs system cash/QR, variance). One open shift per operator (partial unique index). New transactions get `shift_id` of the operator's open shift. Tests in `test/shifts.test.js`. SQL verified by the PGlite smoke test.
 - [ ] Shift UI in operator console (open/close, declared cash form).
 - [ ] Wire OCR into the operator console (upload/capture, auto-fill `vehicle_number`).
 - [x] Fix OCR regex: `INDIAN_PLATE_PATTERN` unanchored so plates inside OCR noise still match. Tests: `cd ocr-service && python -m pytest`.
@@ -36,6 +37,8 @@ Environment note (2026-12-02): this Windows machine has no Docker, no PostgreSQL
 - [ ] Seed 2–3 dataset plates into blacklist/exempt for demo.
 
 ### P2 — quality
+- [ ] Reports and lane summary count `VOIDED` transactions in revenue (smoke run: 370 with a voided 50). Decide the rule, then filter.
+- [ ] Report dates use `toISOString()` (UTC) but `DATE(initiated_at)` uses DB time; near midnight IST rows land on the wrong day.
 - [x] Tests: `TRANSITIONS`, `calculateFee`, role guards (operator gets 403 on `POST /api/rates`). In `backend/test/transactions.test.js`.
 - [ ] GitHub Actions CI (lint + test).
 - [ ] Real migrations (node-pg-migrate) instead of startup `CREATE TABLE IF NOT EXISTS`.

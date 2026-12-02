@@ -1,0 +1,75 @@
+import { test, mock } from 'node:test';
+import express from 'express';
+import assert from 'node:assert/strict';
+import { PGlite } from '@electric-sql/pglite';
+
+// Real SQL against an in-process Postgres (PGlite), driven through the real routes.
+process.env.JWT_SECRET ??= 'test-secret';
+const db = new PGlite();
+const query = async (sql, params) => {
+  if (!params?.length && sql.trim().split(';').filter(s => s.trim()).length > 1) { const r = await db.exec(sql); return r.at(-1); }
+  return db.query(sql, params);
+};
+const B = '../src';
+// shortcut: one shared connection, so tests must run requests one at a time.
+mock.module(B + '/config/db.js', { namedExports: { query, pool: {}, getClient: async () => ({ query, release() {} }) } });
+mock.module(B + '/sockets/lane.js', { namedExports: { emitLaneEvent() {}, initSocket() {}, getIO() {} } });
+
+const { initSchema, seedData } = await import(B + '/models/schema.js');
+await initSchema(); await seedData();
+await initSchema(); // second start must not fail
+
+const app = express(); app.use(express.json());
+for (const r of ['auth', 'lanes', 'transactions', 'shifts', 'rates', 'reports', 'vehicles'])
+  app.use('/api/' + r, (await import(B + '/routes/' + r + '.js')).default);
+const server = app.listen(0);
+const base = 'http://localhost:' + server.address().port + '/api';
+const call = async (method, path, body, token) => {
+  const res = await fetch(base + path, { method, headers: { 'Content-Type': 'application/json', ...(token && { Authorization: 'Bearer ' + token }) }, body: body && JSON.stringify(body) });
+  const text = await res.text();
+  return { status: res.status, body: text && JSON.parse(text) };
+};
+const login = async (u, p) => (await call('POST', '/auth/login', { username: u, password: p })).body.token;
+test('shift, lane events, transitions, close and reports on real SQL', async () => {
+  const op = await login('operator', 'op123'), sup = await login('supervisor', 'admin123');
+  assert.ok(op && sup, 'login');
+
+  const shift = await call('POST', '/shifts/open', { laneId: 1 }, op);
+  assert.equal(shift.status, 201, JSON.stringify(shift.body));
+  assert.equal((await call('POST', '/shifts/open', { laneId: 1 }, op)).status, 409);
+
+  const ids = [];
+  for (const [cls, mode] of [['CAR', 'CASH'], ['TRUCK', 'CASH'], ['BUS', 'QR'], ['CAR', 'CASH']]) {
+    const t = await call('POST', '/lanes/event', { laneId: 1, vehicleClass: cls, vehicleNumber: 'MH12AB1234', paymentMode: mode }, op);
+    assert.equal(t.status, 201, JSON.stringify(t.body));
+    assert.equal(t.body.shift_id, shift.body.id);
+    ids.push(t.body.id);
+  }
+  for (const s of ['VALIDATED', 'AUTHORIZED', 'COMPLETED', 'SETTLED']) {
+    const r = await call('PATCH', '/transactions/' + ids[0] + '/transition', { status: s }, op);
+    assert.equal(r.status, 200, s + ' ' + JSON.stringify(r.body));
+  }
+  assert.equal((await call('PATCH', '/transactions/' + ids[3] + '/transition', { status: 'VOIDED' }, sup)).status, 200);
+
+  const closed = await call('POST', '/shifts/' + shift.body.id + '/close', { declaredCash: 160, declaredQr: 150 }, op);
+  assert.equal(closed.status, 200, JSON.stringify(closed.body));
+  assert.equal(closed.body.cash_variance, -10); // 50 + 120 cash, voided car excluded
+  assert.equal(closed.body.qr_variance, 0);
+
+  for (const p of ['/lanes/1/status', '/lanes/1/transactions', '/lanes/1/summary', '/lanes/audit/transactions/' + ids[0], '/rates', '/auth/users', '/vehicles/blacklist'])
+    assert.equal((await call('GET', p, null, sup)).status, 200, p);
+  const audit = await call('GET', '/lanes/audit/transactions/' + ids[0], null, sup);
+  assert.equal(audit.body.length, 5);
+  const today = new Date().toISOString().slice(0, 10);
+  for (const p of ['/reports/daily', '/reports/lane-summary', '/reports/shift?shiftId=' + shift.body.id]) {
+    const r = await call('GET', p, null, sup);
+    assert.equal(r.status, 200);
+  }
+  const daily = await call('GET', '/reports/daily?date=' + today, null, sup);
+  assert.equal(daily.body.plazas[0].total_transactions, 4, 'daily report sees transactions');
+  const csv = await fetch(base + '/reports/export/csv?fromDate=' + today + '&toDate=' + today, { headers: { Authorization: 'Bearer ' + sup } });
+  const lines = (await csv.text()).trim().split(String.fromCharCode(10)); assert.equal(lines.length, 5, 'csv header + 4 rows');
+  const tx = await call('GET', '/lanes/1/transactions', null, sup); assert.equal(tx.status, 200); assert.equal(tx.body.length, 4);
+});
+
+test.after(() => server.close());
