@@ -38,7 +38,7 @@ Environment note (2026-12-02): this Windows machine has no Docker, no PostgreSQL
 - [x] Tests: `TRANSITIONS`, `calculateFee`, role guards (operator gets 403 on `POST /api/rates`). In `backend/test/transactions.test.js`.
 - [ ] GitHub Actions CI (lint + test).
 - [ ] Real migrations (node-pg-migrate) instead of startup `CREATE TABLE IF NOT EXISTS`.
-- [ ] Rate limit `/api/auth/login`.
+- [x] Rate limit `/api/auth/login`: 10 failed tries per IP+username per 15 min, then 429 (in-memory).
 - [ ] `VITE_API_BASE` is read at build time; pass as Docker build arg, not runtime env.
 - [ ] Rename `README (2).md` to `README.md`; document real run steps and logins.
 

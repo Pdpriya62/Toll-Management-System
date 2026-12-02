@@ -5,6 +5,12 @@ import { generateToken, authMiddleware, roleMiddleware } from '../middleware/aut
 
 const router = Router();
 
+// shortcut: in-memory, per process; move to Redis if the backend runs as more than one instance.
+// Behind nginx req.ip is the proxy, so the limit is effectively per username.
+const MAX_FAILED_LOGINS = 10;
+const LOGIN_WINDOW_MS = 15 * 60 * 1000;
+const failedLogins = new Map();
+
 router.post('/login', async (req, res) => {
   try {
     const { username, password } = req.body;
@@ -12,13 +18,26 @@ router.post('/login', async (req, res) => {
       return res.status(400).json({ error: 'Username and password required' });
     }
 
+    const key = `${req.ip}:${username}`;
+    const now = Date.now();
+    let entry = failedLogins.get(key);
+    if (entry && now - entry.since > LOGIN_WINDOW_MS) entry = undefined;
+    if (entry?.count >= MAX_FAILED_LOGINS) {
+      return res.status(429).json({ error: 'Too many failed logins, try again later' });
+    }
+    const fail = () => {
+      failedLogins.set(key, { since: entry?.since ?? now, count: (entry?.count ?? 0) + 1 });
+      return res.status(401).json({ error: 'Invalid credentials' });
+    };
+
     const result = await query('SELECT * FROM users WHERE username = $1', [username]);
     const user = result.rows[0];
-    if (!user) return res.status(401).json({ error: 'Invalid credentials' });
+    if (!user) return fail();
 
     const valid = await bcrypt.compare(password, user.password_hash);
-    if (!valid) return res.status(401).json({ error: 'Invalid credentials' });
+    if (!valid) return fail();
 
+    failedLogins.delete(key);
     const token = generateToken(user);
     res.json({
       token,

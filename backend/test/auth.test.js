@@ -10,6 +10,7 @@ mock.module('../src/config/db.js', {
   namedExports: {
     query: async (sql, params = []) => {
       if (sql.startsWith('INSERT')) return { rows: [{ id: 3, username: params[0], role: params[2] }] };
+      if (sql.includes('WHERE username')) return { rows: [] };
       if (sql.includes('WHERE id')) return { rows: users[params[0]] ? [users[params[0]]] : [] };
       return { rows: Object.values(users) };
     },
@@ -53,6 +54,12 @@ test('supervisor can create users', async () => {
 
 test('short password rejected', async () => {
   assert.equal((await post('/users', { ...newUser, password: 'short' }, users[1])).status, 400);
+});
+
+test('login locks after 10 failures', async () => {
+  const bad = { username: 'nobody', password: 'wrong' };
+  for (let i = 0; i < 10; i++) assert.equal((await post('/login', bad)).status, 401);
+  assert.equal((await post('/login', bad)).status, 429);
 });
 
 test.after(() => server.close());
