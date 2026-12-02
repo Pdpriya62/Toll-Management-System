@@ -5,8 +5,15 @@ import { PGlite } from '@electric-sql/pglite';
 
 // Real SQL against an in-process Postgres (PGlite), driven through the real routes.
 process.env.JWT_SECRET ??= 'test-secret';
+const { mkdtempSync } = await import('node:fs');
+const { tmpdir } = await import('node:os');
+const { join } = await import('node:path');
+process.env.OFFLINE_QUEUE_FILE = join(mkdtempSync(join(tmpdir(), 'tollq-')), 'queue.jsonl');
 const db = new PGlite();
+// Flip `offline` to make every query fail the way node-postgres does when Postgres is down.
+let offline = false;
 const query = async (sql, params) => {
+  if (offline) throw Object.assign(new Error('connect ECONNREFUSED 127.0.0.1:5432'), { code: 'ECONNREFUSED' });
   if (!params?.length && sql.trim().split(';').filter(s => s.trim()).length > 1) { const r = await db.exec(sql); return r.at(-1); }
   return db.query(sql, params);
 };
@@ -211,6 +218,37 @@ test('monthly pass rides free; return within 24 h pays half, once', async () => 
   const voided = await ev({ vehicleNumber: 'GJ05RT0002' });
   await call('PATCH', '/transactions/' + voided.body.id + '/transition', { status: 'VOIDED' }, sup);
   assert.equal(Number((await ev({ vehicleNumber: 'GJ05RT0002' })).body.fee), 50, 'voided trip gives no return');
+});
+
+test('offline: events queue while the DB is down and replay once, in order, on reconnect', async () => {
+  const { replayQueue, queueSize } = await import(B + '/services/offlineQueue.js');
+  const op = await login('operator', 'op123'), sup = await login('supervisor', 'admin123');
+  const ev = (plate) => call('POST', '/lanes/event', { laneId: 1, vehicleClass: 'CAR', vehicleNumber: plate }, op);
+
+  offline = true;
+  const a = await ev('DL01OF0001');
+  assert.equal(a.status, 202);
+  assert.equal(a.body.queued, true);
+  assert.equal((await ev('DL01OF0002')).status, 202);
+  assert.equal((await call('GET', '/lanes/offline-queue', null, op)).body.queued, 2);
+  assert.equal((await replayQueue()).pending, true, 'still offline: nothing replayed, nothing lost');
+  assert.equal(await queueSize(), 2);
+  offline = false;
+
+  const first = await replayQueue();
+  assert.deepEqual([first.replayed, first.failed, first.pending], [2, 0, false]);
+  assert.equal(await queueSize(), 0);
+  const rows = (await query("SELECT vehicle_number, event_id FROM transactions WHERE vehicle_number LIKE 'DL01OF%' ORDER BY id", [])).rows;
+  assert.deepEqual(rows.map((r) => r.vehicle_number), ['DL01OF0001', 'DL01OF0002']);
+  assert.equal(rows[0].event_id, a.body.eventId);
+  assert.equal((await replayQueue()).replayed, 0, 'second replay does nothing');
+
+  // A replay that died after committing leaves the entry behind: running it again must not double-record.
+  const { writeFile } = await import('node:fs/promises');
+  await writeFile(process.env.OFFLINE_QUEUE_FILE, JSON.stringify({ eventId: a.body.eventId, receivedAt: new Date().toISOString(), operatorId: 2, input: { laneId: 1, vehicleClass: 'CAR', vehicleNumber: 'DL01OF0001' } }) + String.fromCharCode(10));
+  await replayQueue();
+  assert.equal((await query("SELECT COUNT(*)::int AS n FROM transactions WHERE vehicle_number = 'DL01OF0001'", [])).rows[0].n, 1);
+  assert.equal((await call('GET', '/transactions?status=INITIATED', null, sup)).status, 200);
 });
 
 test('bad input gets 400, plates are normalized', async () => {

@@ -19,6 +19,9 @@ export const pool = new Pool({
   options: `-c timezone=${TZ}`,
 });
 
+// Without this, Postgres restarting kills idle clients and the unhandled 'error' event crashes Node.
+pool.on('error', (err) => console.error('Idle DB client error:', err.message));
+
 export async function query(text, params) {
   const start = Date.now();
   const res = await pool.query(text, params);

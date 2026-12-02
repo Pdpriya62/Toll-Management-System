@@ -1,50 +1,14 @@
 import { Router } from 'express';
-import { query, getClient } from '../config/db.js';
+import { query } from '../config/db.js';
 import { authMiddleware, roleMiddleware } from '../middleware/auth.js';
 import { validate, rules } from '../middleware/validate.js';
-import { calculateFee, processTransaction, getTransactions, getDailySummary } from '../services/fee.js';
+import { getTransactions, getDailySummary } from '../services/fee.js';
+import { recordLaneEvent, lookupVehicle } from '../services/laneEvent.js';
+import { enqueue, isConnectionError, queueSize } from '../services/offlineQueue.js';
 import { emitLaneEvent } from '../sockets/lane.js';
 import { today } from '../config/time.js';
 
 const router = Router();
-
-const RETURN_DISCOUNT = 0.5; // return within 24 h costs half: 1.5x single for the round trip
-
-// Active monthly pass for this plate at the lane's plaza and class.
-async function findPass(vehicleNumber, laneId, vehicleClass) {
-  const result = await query(
-    `SELECT * FROM monthly_passes
-     WHERE vehicle_number = $1 AND vehicle_class = $3 AND active
-       AND plaza_id = (SELECT plaza_id FROM lanes WHERE id = $2)
-       AND CURRENT_DATE BETWEEN valid_from AND valid_to
-     LIMIT 1`,
-    [vehicleNumber, laneId, vehicleClass]
-  );
-  return result.rows[0];
-}
-
-// Latest paid single trip in the last 24 h at this plaza that has not been returned yet.
-async function findOutboundTrip(vehicleNumber, laneId, vehicleClass) {
-  const result = await query(
-    `SELECT t.id FROM transactions t
-     WHERE t.vehicle_number = $1 AND t.vehicle_class = $3
-       AND t.plaza_id = (SELECT plaza_id FROM lanes WHERE id = $2)
-       AND t.initiated_at > NOW() - INTERVAL '24 hours'
-       AND t.status NOT IN ('VOIDED', 'EXCEPTION') AND t.fee > 0 AND t.return_of_id IS NULL
-       AND NOT EXISTS (SELECT 1 FROM transactions r WHERE r.return_of_id = t.id)
-     ORDER BY t.initiated_at DESC LIMIT 1`,
-    [vehicleNumber, laneId, vehicleClass]
-  );
-  return result.rows[0];
-}
-
-async function lookupVehicle(vehicleNumber) {
-  const [blacklist, exempt] = await Promise.all([
-    query('SELECT * FROM blacklist WHERE vehicle_number = $1 AND active = true', [vehicleNumber]),
-    query('SELECT * FROM exempt_vehicles WHERE vehicle_number = $1 AND active = true', [vehicleNumber]),
-  ]);
-  return { blacklist: blacklist.rows[0], exempt: exempt.rows[0] };
-}
 
 router.post('/event', authMiddleware, roleMiddleware('operator'), validate({
   laneId: [rules.id, true],
@@ -53,67 +17,29 @@ router.post('/event', authMiddleware, roleMiddleware('operator'), validate({
   paymentMode: [rules.paymentMode, false],
   evidenceRef: [rules.text(100), false],
 }), async (req, res) => {
+  const input = (({ laneId, vehicleClass, vehicleNumber, paymentMode, evidenceRef }) =>
+    ({ laneId, vehicleClass, vehicleNumber, paymentMode, evidenceRef }))(req.body);
   try {
-    const { laneId, vehicleClass, vehicleNumber, evidenceRef } = req.body;
-    const operatorId = req.user.id;
-    const lane = (await query('SELECT status FROM lanes WHERE id = $1', [laneId])).rows[0];
-    if (!lane) return res.status(404).json({ error: 'Lane not found' });
-    if (lane.status !== 'OPEN') return res.status(409).json({ error: 'Lane is closed' });
-
-    let paymentMode = req.body.paymentMode || 'CASH';
-    let fee = await calculateFee(laneId, vehicleClass);
-    let status = 'INITIATED';
-    let exceptionReason = null;
-
-    // Listed exempt vehicles pass free; EXEMPT is refused for anyone else.
-    // A blacklisted vehicle is recorded straight into EXCEPTION for a supervisor to resolve.
-    const { blacklist, exempt } = vehicleNumber ? await lookupVehicle(vehicleNumber) : {};
-    let returnOfId = null;
-    if (exempt) {
-      paymentMode = 'EXEMPT';
-      fee = 0;
-    } else if (paymentMode === 'EXEMPT') {
-      return res.status(400).json({ error: 'Only vehicles on the exempt list can pass as EXEMPT' });
-    } else if (vehicleNumber && await findPass(vehicleNumber, laneId, vehicleClass)) {
-      paymentMode = 'PASS';
-      fee = 0;
-    } else if (paymentMode === 'PASS') {
-      return res.status(400).json({ error: 'No active monthly pass for this vehicle, class and plaza' });
-    } else if (vehicleNumber && !blacklist) {
-      const outbound = await findOutboundTrip(vehicleNumber, laneId, vehicleClass);
-      if (outbound) {
-        returnOfId = outbound.id;
-        fee = Math.round(fee * RETURN_DISCOUNT * 100) / 100;
+    const result = await recordLaneEvent(input, req.user.id);
+    if (result.status === 201) emitLaneEvent(input.laneId, 'transaction_created', result.body);
+    res.status(result.status).json(result.body);
+  } catch (err) {
+    if (isConnectionError(err)) {
+      // Database unreachable: keep the vehicle moving, record it when the DB is back.
+      try {
+        const entry = await enqueue(input, req.user.id);
+        return res.status(202).json({ queued: true, eventId: entry.eventId, message: 'Database offline: event queued and will be recorded on reconnect' });
+      } catch (queueErr) {
+        console.error('Offline queue write failed:', queueErr);
       }
     }
-    if (paymentMode === 'FASTAG' && !vehicleNumber) {
-      return res.status(400).json({ error: 'FASTag payment needs the vehicle number' });
-    }
-    if (blacklist) {
-      status = 'EXCEPTION';
-      exceptionReason = `Blacklisted: ${blacklist.reason || 'no reason given'}`;
-    }
-
-    const transaction = await processTransaction({
-      laneId,
-      vehicleClass,
-      vehicleNumber,
-      fee,
-      paymentMode,
-      evidenceRef,
-      operatorId,
-      status,
-      exceptionReason,
-      returnOfId,
-    });
-
-    emitLaneEvent(laneId, 'transaction_created', transaction);
-    res.status(201).json(transaction);
-  } catch (err) {
-    if (err.message?.startsWith('No rate card') || err.code === 'FASTAG_DECLINED') return res.status(400).json({ error: err.message });
     console.error('Lane event error:', err);
     res.status(500).json({ error: 'Failed to process lane event' });
   }
+});
+
+router.get('/offline-queue', authMiddleware, async (req, res) => {
+  res.json({ queued: await queueSize() });
 });
 
 router.get('/:laneId/status', authMiddleware, validate({ laneId: [rules.id, true] }, 'params'), async (req, res) => {

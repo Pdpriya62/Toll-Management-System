@@ -50,3 +50,6 @@ evidence/
 
 # Model weights (downloaded on first use)
 *.pt
+
+# Offline lane-event queue (backend)
+offline-queue.jsonl*

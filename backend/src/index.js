@@ -16,6 +16,7 @@ import reportRoutes from './routes/reports.js';
 import vehicleRoutes from './routes/vehicles.js';
 import { initSchema, seedData } from './models/schema.js';
 import { initSocket } from './sockets/lane.js';
+import { startReplayLoop } from './services/offlineQueue.js';
 
 dotenv.config();
 
@@ -49,6 +50,7 @@ async function start() {
     await initSchema();
     await seedData();
 
+    startReplayLoop();
     server.listen(PORT, () => {
       console.log(`Backend running on http://localhost:${PORT}`);
     });

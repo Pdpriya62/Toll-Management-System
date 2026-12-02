@@ -241,6 +241,7 @@ export default function OperatorLane() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [evidenceRef, setEvidenceRef] = useState(null);
+  const [notice, setNotice] = useState('');
   const [cameraClass, setCameraClass] = useState(null);
   const { joinLane, onTransactionCreated, onTransactionUpdated } = useSocket();
 
@@ -291,7 +292,9 @@ export default function OperatorLane() {
     setError('');
     try {
       const txn = await api.lanes.event(laneId, vehicleClass, vehicleNumber, paymentMode, evidenceRef || undefined);
-      setCurrentTxn(txn);
+      // 202: database offline, the backend queued the event; there is no transaction row yet.
+      if (txn.queued) setNotice(`${txn.message}. Let the vehicle through and collect as usual.`);
+      else { setCurrentTxn(txn); setNotice(''); }
       setEvidenceRef(null);
       setCameraClass(null);
     } catch (err) {
@@ -342,6 +345,7 @@ export default function OperatorLane() {
       <ShiftPanel laneId={laneId} />
 
       {error && <div className="bg-red-50 border border-red-200 text-red-700 p-3 rounded-lg text-sm">{error}</div>}
+      {notice && <div aria-live="polite" className="bg-amber-50 border border-amber-300 text-amber-900 p-3 rounded-lg text-sm">{notice}</div>}
 
       {/* Vehicle Detection Form (when no active transaction) */}
       {!currentTxn && (
