@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, Fragment } from 'react';
 import { api } from '../../services/api';
 import { useSocket } from '../../context/SocketContext';
 
@@ -33,7 +33,7 @@ function StatusBadge({ status }) {
   );
 }
 
-function VehicleCard({ txn, onTransition, disabled }) {
+function VehicleCard({ txn, onTransition, onNext, disabled }) {
   const currentIdx = STATUS_ORDER.indexOf(txn.status);
   const nextStatus = currentIdx >= 0 && currentIdx < STATUS_ORDER.length - 1 ? STATUS_ORDER[currentIdx + 1] : null;
   const canTransition = nextStatus && !disabled && !['SETTLED', 'EXCEPTION', 'VOIDED'].includes(txn.status);
@@ -47,6 +47,13 @@ function VehicleCard({ txn, onTransition, disabled }) {
         </div>
         <StatusBadge status={txn.status} />
       </div>
+
+      {txn.exception_reason && (
+        <div role="alert" className="mb-4 p-4 bg-red-50 border border-red-300 rounded-lg text-red-800">
+          <p className="font-semibold">{txn.exception_reason}</p>
+          <p className="text-sm">Keep the barrier closed. A supervisor must resolve this transaction.</p>
+        </div>
+      )}
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
         <div className="bg-gray-50 p-4 rounded-lg">
@@ -73,10 +80,10 @@ function VehicleCard({ txn, onTransition, disabled }) {
       <div className="flex items-center gap-4">
         <div className="flex-1 flex items-center gap-2 text-sm text-gray-500">
           {STATUS_ORDER.map((s, i) => (
-            <React.Fragment key={s}>
+            <Fragment key={s}>
               <div className={`flex-1 h-1.5 rounded ${i <= currentIdx ? 'bg-blue-500' : 'bg-gray-200'}`} />
               {i < STATUS_ORDER.length - 1 && <span className="w-4" />}
-            </React.Fragment>
+            </Fragment>
           ))}
         </div>
         {canTransition && (
@@ -87,8 +94,13 @@ function VehicleCard({ txn, onTransition, disabled }) {
             {STATUS_LABELS[nextStatus]}
           </button>
         )}
-        {txn.status === 'SETTLED' && (
-          <span className="px-4 py-2 bg-green-100 text-green-700 rounded-lg font-medium">Done</span>
+        {['SETTLED', 'EXCEPTION', 'VOIDED'].includes(txn.status) && (
+          <button
+            onClick={onNext}
+            className="px-6 py-2.5 bg-gray-800 text-white font-medium rounded-lg hover:bg-gray-900 transition"
+          >
+            Next vehicle
+          </button>
         )}
       </div>
     </div>
@@ -367,6 +379,7 @@ export default function OperatorLane() {
         <VehicleCard
           txn={currentTxn}
           onTransition={handleTransition}
+          onNext={() => setCurrentTxn(null)}
           disabled={loading}
         />
       )}

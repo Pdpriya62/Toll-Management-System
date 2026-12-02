@@ -109,6 +109,7 @@ function ExceptionsList({ items, onAction, busyId }) {
                 <th className="p-3">Class</th>
                 <th className="p-3">Fee</th>
                 <th className="p-3">Operator</th>
+                <th className="p-3">Reason</th>
                 <th className="p-3">Action</th>
               </tr>
             </thead>
@@ -122,6 +123,7 @@ function ExceptionsList({ items, onAction, busyId }) {
                   <td className="p-3">{t.vehicle_class}</td>
                   <td className="p-3">₹{Number(t.fee).toLocaleString()}</td>
                   <td className="p-3">{t.operator_name || '—'}</td>
+                  <td className="p-3 text-sm text-red-700">{t.exception_reason || 'Raised by operator'}</td>
                   <td className="p-3 flex gap-2">
                     <button onClick={() => onAction(t.id, 'SETTLED')} disabled={busyId === t.id} className="px-3 py-1 text-sm bg-green-600 text-white rounded hover:bg-green-700 disabled:opacity-50">Resolve</button>
                     <button onClick={() => onAction(t.id, 'VOIDED')} disabled={busyId === t.id} className="px-3 py-1 text-sm bg-red-600 text-white rounded hover:bg-red-700 disabled:opacity-50">Void</button>
@@ -137,7 +139,7 @@ function ExceptionsList({ items, onAction, busyId }) {
 }
 
 export default function SupervisorDashboard() {
-  const [date, setDate] = useState(() => new Date().toISOString().split('T')[0]);
+  const [date, setDate] = useState(() => new Date().toLocaleDateString('en-CA'));
   const [dailyReport, setDailyReport] = useState(null);
   const [laneSummary, setLaneSummary] = useState(null);
   const [loading, setLoading] = useState(false);

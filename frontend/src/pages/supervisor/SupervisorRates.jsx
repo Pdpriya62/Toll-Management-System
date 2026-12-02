@@ -30,7 +30,7 @@ export default function SupervisorRates() {
 
   useEffect(() => { fetchRates(); fetchPlazas(); }, []);
 
-  const resetForm = () => setForm({ plazaId: plazas[0]?.id || '', vehicleClass: '', fee: '', effectiveFrom: new Date().toISOString().split('T')[0], effectiveTo: '' });
+  const resetForm = () => setForm({ plazaId: plazas[0]?.id || '', vehicleClass: '', fee: '', effectiveFrom: new Date().toLocaleDateString('en-CA'), effectiveTo: '' });
 
   const openCreate = () => { resetForm(); setEditing(null); setShowModal(true); };
   const openEdit = (rate) => { setForm({ plazaId: rate.plaza_id, vehicleClass: rate.vehicle_class, fee: rate.fee, effectiveFrom: rate.effective_from, effectiveTo: rate.effective_to || '' }); setEditing(rate); setShowModal(true); };

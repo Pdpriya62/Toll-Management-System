@@ -3,13 +3,13 @@ import { api } from '../../services/api';
 
 export default function SupervisorReports() {
   const [activeTab, setActiveTab] = useState('daily');
-  const [date, setDate] = useState(() => new Date().toISOString().split('T')[0]);
+  const [date, setDate] = useState(() => new Date().toLocaleDateString('en-CA'));
   const [fromDate, setFromDate] = useState(() => {
     const d = new Date();
     d.setDate(d.getDate() - 7);
-    return d.toISOString().split('T')[0];
+    return d.toLocaleDateString('en-CA');
   });
-  const [toDate, setToDate] = useState(() => new Date().toISOString().split('T')[0]);
+  const [toDate, setToDate] = useState(() => new Date().toLocaleDateString('en-CA'));
   const [dailyReport, setDailyReport] = useState(null);
   const [laneSummary, setLaneSummary] = useState(null);
   const [shiftReport, setShiftReport] = useState(null);
