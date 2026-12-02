@@ -126,6 +126,19 @@ with sync_playwright() as p:
     section.get_by_role('button', name='Close').first.click()
     expect(section.get_by_text('CLOSED').first).to_be_visible(); step('lane added and closed')
     sup.screenshot(path=f'{OUT}/sup_plazas.png', full_page=True)
+
+    sup.get_by_role('link', name='FASTag').click()
+    if not sup.get_by_role('cell', name='TS09FT0001').count():
+        sup.get_by_label('Vehicle number').fill('ts09ft0001')
+        sup.get_by_label('Tag ID').fill('e2e-tag-01')
+        sup.get_by_label('Opening balance (₹)').fill('20')
+        sup.get_by_role('button', name='Issue tag').click()
+    row = sup.locator('tr').filter(has_text='TS09FT0001')
+    expect(row).to_be_visible(); step('FASTag issued')
+    before = float(row.locator('td').nth(2).inner_text().strip('₹'))
+    row.get_by_label('Top up amount for TS09FT0001').fill('100')
+    row.get_by_role('button', name='Add').click()
+    expect(row.locator('td').nth(2)).to_have_text(f'₹{before + 100:.2f}'); step('FASTag top-up')
     b.close()
 
 print('ERRORS:', *errors, sep='\n  ')

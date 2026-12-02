@@ -148,7 +148,14 @@ async function simulateVehicle() {
       : { vehicleNumber: randomPlate(), evidenceRef: `IMG_${Date.now()}` };
     console.log(`\n🚗 Vehicle detected: ${vehicleNumber || 'unread plate'} (${vehicleClass}) - ${paymentMode}`);
 
-    const txn = await sendLaneEvent(vehicleClass, vehicleNumber, paymentMode, evidenceRef);
+    let txn;
+    try {
+      txn = await sendLaneEvent(vehicleClass, vehicleNumber, paymentMode, evidenceRef);
+    } catch (err) {
+      if (!err.message.startsWith('FASTag declined')) throw err;
+      console.log('💳', err.message, '-> paying CASH');
+      txn = await sendLaneEvent(vehicleClass, vehicleNumber, 'CASH', evidenceRef);
+    }
     console.log('✅ Transaction created:', txn.id, 'Status:', txn.status);
     if (txn.status === 'EXCEPTION') {
       console.log('⛔', txn.exception_reason, '- barrier stays closed, waiting for supervisor');

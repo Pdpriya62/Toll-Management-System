@@ -20,7 +20,7 @@ await initSchema(); await seedData();
 await initSchema(); // second start must not fail
 
 const app = express(); app.use(express.json());
-for (const r of ['auth', 'lanes', 'transactions', 'shifts', 'rates', 'reports', 'vehicles', 'plazas', 'devices'])
+for (const r of ['auth', 'lanes', 'transactions', 'shifts', 'rates', 'reports', 'vehicles', 'plazas', 'devices', 'fastag'])
   app.use('/api/' + r, (await import(B + '/routes/' + r + '.js')).default);
 const server = app.listen(0);
 const base = 'http://localhost:' + server.address().port + '/api';
@@ -153,6 +153,36 @@ test('device heartbeats show online; stale ones show offline', async () => {
   assert.equal((await call('GET', '/devices', null, op)).status, 403);
   const list = (await call('GET', '/devices', null, sup)).body;
   assert.equal(list.find((d) => d.id === 'lane1-cam').online, false);
+});
+
+test('FASTag wallet is debited, declined when short, refunded on void', async () => {
+  const op = await login('operator', 'op123'), sup = await login('supervisor', 'admin123');
+  const wallet = await call('POST', '/fastag', { vehicleNumber: 'ka 01 ft 0001', tagId: 'tag-0001', balance: 60 }, sup);
+  assert.equal(wallet.status, 201);
+  assert.equal(wallet.body.vehicle_number, 'KA01FT0001');
+  assert.equal((await call('POST', '/fastag', { vehicleNumber: 'KA01FT0001', tagId: 'TAG-0002' }, sup)).status, 409);
+  assert.equal((await call('POST', '/fastag', { vehicleNumber: 'KA01FT0003', tagId: 'x' }, op)).status, 403);
+
+  const ev = (cls, plate = 'KA01FT0001') => call('POST', '/lanes/event', { laneId: 1, vehicleClass: cls, vehicleNumber: plate, paymentMode: 'FASTAG' }, op);
+  const paid = await ev('CAR');                                          // 50 of 60
+  assert.equal(paid.status, 201);
+  assert.equal(paid.body.fastag_wallet_id, wallet.body.id);
+  const balance = async () => Number((await call('GET', '/fastag', null, sup)).body.find((w) => w.id === wallet.body.id).balance);
+  assert.equal(await balance(), 10);
+
+  const declined = await ev('CAR');                                      // 50 > 10
+  assert.equal(declined.status, 400);
+  assert.match(declined.body.error, /FASTag declined/);
+  assert.equal(await balance(), 10, 'nothing taken on decline');
+  assert.equal((await ev('CAR', 'MH99NO0000')).status, 400, 'no tag');
+  assert.equal((await call('POST', '/lanes/event', { laneId: 1, vehicleClass: 'CAR', paymentMode: 'FASTAG' }, op)).status, 400, 'no plate');
+
+  assert.equal((await call('PATCH', '/transactions/' + paid.body.id + '/transition', { status: 'VOIDED' }, sup)).status, 200);
+  assert.equal(await balance(), 60, 'void refunds');
+  assert.equal((await call('POST', '/fastag/' + wallet.body.id + '/topup', { amount: 40 }, sup)).body.balance, '100.00');
+  assert.equal((await call('POST', '/fastag/' + wallet.body.id + '/topup', { amount: -5 }, sup)).status, 400);
+  const audit = await call('GET', '/lanes/audit/fastag_wallets/' + wallet.body.id, null, sup);
+  assert.deepEqual(audit.body.map((a) => a.action).sort(), ['CREATE', 'DEBIT', 'REFUND', 'TOPUP']);
 });
 
 test('bad input gets 400, plates are normalized', async () => {

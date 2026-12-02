@@ -54,7 +54,7 @@ Environment note (2026-12-02): this Windows machine has no Docker, no PostgreSQL
 - [ ] Offline queue and replay on DB reconnect.
 - [ ] Monthly pass; return journey detection.
 - [x] Device health: `migrations/002_devices.sql`, `POST /api/devices/heartbeat`, `GET /api/devices` (offline after 30 s without heartbeat), Devices page (polls every 5 s). Simulator reports camera/RFID/barrier every 10 s.
-- [ ] FASTag mock wallet debit.
+- [x] FASTag mock wallet: `migrations/003_fastag.sql`; FASTAG lane event debits the wallet in the same DB transaction (declined if no tag or low balance; blacklist hits not charged); VOIDED refunds; supervisor issues tags and tops up (`/api/fastag`, FASTag page); every wallet change audited. Simulator falls back to CASH on decline.
 
 ## Log
 - 2026-12-02: Created PROGRESS.md from the CLAUDE.md TODO. Started on P1/P2 items that can be tested without a database.

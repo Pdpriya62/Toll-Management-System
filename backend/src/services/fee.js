@@ -34,16 +34,29 @@ export async function processTransaction({ laneId, vehicleClass, vehicleNumber, 
   try {
     await client.query('BEGIN');
 
+    // FASTag: debit the wallet in the same DB transaction. Blacklist hits (EXCEPTION) are not charged.
+    let wallet = null;
+    if (paymentMode === 'FASTAG' && status === 'INITIATED' && fee > 0) {
+      const debit = await client.query(
+        `UPDATE fastag_wallets SET balance = balance - $2
+         WHERE vehicle_number = $1 AND active AND balance >= $2 RETURNING *`,
+        [vehicleNumber, fee]
+      );
+      wallet = debit.rows[0];
+      if (!wallet) throw Object.assign(new Error('FASTag declined: no active tag or balance too low. Collect CASH or QR.'), { code: 'FASTAG_DECLINED' });
+    }
+
     const result = await client.query(
-      `INSERT INTO transactions (plaza_id, lane_id, vehicle_class, vehicle_number, fee, payment_mode, evidence_ref, operator_id, shift_id, status, exception_reason)
-       VALUES ((SELECT plaza_id FROM lanes WHERE id = $1), $1, $2, $3, $4, $5, $6, $7, (SELECT id FROM shifts WHERE operator_id = $7 AND status = 'open'), $8, $9)
+      `INSERT INTO transactions (plaza_id, lane_id, vehicle_class, vehicle_number, fee, payment_mode, evidence_ref, operator_id, shift_id, status, exception_reason, fastag_wallet_id)
+       VALUES ((SELECT plaza_id FROM lanes WHERE id = $1), $1, $2, $3, $4, $5, $6, $7, (SELECT id FROM shifts WHERE operator_id = $7 AND status = 'open'), $8, $9, $10)
        RETURNING *`,
-      [laneId, vehicleClass, vehicleNumber, fee, paymentMode, evidenceRef, operatorId, status, exceptionReason]
+      [laneId, vehicleClass, vehicleNumber, fee, paymentMode, evidenceRef, operatorId, status, exceptionReason, wallet?.id ?? null]
     );
 
     const transaction = result.rows[0];
 
     await logAudit(client, 'transactions', transaction.id, 'CREATE', null, transaction, operatorId);
+    if (wallet) await logAudit(client, 'fastag_wallets', wallet.id, 'DEBIT', null, { ...wallet, amount: fee, transaction_id: transaction.id }, operatorId);
 
     await client.query('COMMIT');
     return transaction;
@@ -102,6 +115,14 @@ export async function transitionTransaction(transactionId, newStatus, userId, ev
     );
 
     await logAudit(client, 'transactions', transactionId, 'STATUS_CHANGE', txn, result.rows[0], userId);
+
+    if (newStatus === 'VOIDED' && txn.fastag_wallet_id) {
+      const refund = await client.query(
+        'UPDATE fastag_wallets SET balance = balance + $2 WHERE id = $1 RETURNING *',
+        [txn.fastag_wallet_id, txn.fee]
+      );
+      await logAudit(client, 'fastag_wallets', txn.fastag_wallet_id, 'REFUND', null, { ...refund.rows[0], amount: txn.fee, transaction_id: txn.id }, userId);
+    }
 
     await client.query('COMMIT');
     return result.rows[0];

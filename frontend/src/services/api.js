@@ -41,6 +41,11 @@ export const api = {
     addLane: (plazaId, laneNumber) => request(`/api/plazas/${plazaId}/lanes`, { method: 'POST', body: JSON.stringify({ laneNumber }) }),
     setLaneStatus: (laneId, status) => request(`/api/plazas/lanes/${laneId}`, { method: 'PATCH', body: JSON.stringify({ status }) }),
   },
+  fastag: {
+    list: () => request('/api/fastag'),
+    create: (vehicleNumber, tagId, balance) => request('/api/fastag', { method: 'POST', body: JSON.stringify({ vehicleNumber, tagId, balance }) }),
+    topup: (id, amount) => request(`/api/fastag/${id}/topup`, { method: 'POST', body: JSON.stringify({ amount }) }),
+  },
   devices: {
     list: () => request('/api/devices'),
   },

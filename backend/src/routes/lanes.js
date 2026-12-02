@@ -44,6 +44,9 @@ router.post('/event', authMiddleware, roleMiddleware('operator'), validate({
     } else if (paymentMode === 'EXEMPT') {
       return res.status(400).json({ error: 'Only vehicles on the exempt list can pass as EXEMPT' });
     }
+    if (paymentMode === 'FASTAG' && !vehicleNumber) {
+      return res.status(400).json({ error: 'FASTag payment needs the vehicle number' });
+    }
     if (blacklist) {
       status = 'EXCEPTION';
       exceptionReason = `Blacklisted: ${blacklist.reason || 'no reason given'}`;
@@ -64,7 +67,7 @@ router.post('/event', authMiddleware, roleMiddleware('operator'), validate({
     emitLaneEvent(laneId, 'transaction_created', transaction);
     res.status(201).json(transaction);
   } catch (err) {
-    if (err.message?.startsWith('No rate card')) return res.status(400).json({ error: err.message });
+    if (err.message?.startsWith('No rate card') || err.code === 'FASTAG_DECLINED') return res.status(400).json({ error: err.message });
     console.error('Lane event error:', err);
     res.status(500).json({ error: 'Failed to process lane event' });
   }
