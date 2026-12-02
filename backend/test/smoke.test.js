@@ -72,4 +72,13 @@ test('shift, lane events, transitions, close and reports on real SQL', async () 
   const tx = await call('GET', '/lanes/1/transactions', null, sup); assert.equal(tx.status, 200); assert.equal(tx.body.length, 4);
 });
 
+test('audit_log rejects UPDATE, DELETE and TRUNCATE', async () => {
+  const before = (await query('SELECT COUNT(*)::int AS n FROM audit_log')).rows[0].n;
+  assert.ok(before > 0);
+  await assert.rejects(query("UPDATE audit_log SET action = 'X'", []), /append-only/);
+  await assert.rejects(query('DELETE FROM audit_log', []), /append-only/);
+  await assert.rejects(query('TRUNCATE audit_log', []), /append-only/);
+  assert.equal((await query('SELECT COUNT(*)::int AS n FROM audit_log')).rows[0].n, before);
+});
+
 test.after(() => server.close());

@@ -103,6 +103,17 @@ export async function initSchema() {
       created_at TIMESTAMP DEFAULT NOW()
     );
 
+    -- Append-only audit log. A superuser can still drop the trigger; this stops app bugs, not a DB admin.
+    CREATE OR REPLACE FUNCTION audit_log_is_append_only() RETURNS trigger AS $$
+    BEGIN
+      RAISE EXCEPTION 'audit_log is append-only (% blocked)', TG_OP;
+    END;
+    $$ LANGUAGE plpgsql;
+    CREATE OR REPLACE TRIGGER audit_log_no_update_delete
+      BEFORE UPDATE OR DELETE ON audit_log FOR EACH ROW EXECUTE FUNCTION audit_log_is_append_only();
+    CREATE OR REPLACE TRIGGER audit_log_no_truncate
+      BEFORE TRUNCATE ON audit_log FOR EACH STATEMENT EXECUTE FUNCTION audit_log_is_append_only();
+
     CREATE INDEX IF NOT EXISTS idx_transactions_lane_time ON transactions(lane_id, initiated_at);
     CREATE INDEX IF NOT EXISTS idx_transactions_status ON transactions(status);
     CREATE INDEX IF NOT EXISTS idx_audit_log_entity ON audit_log(entity_type, entity_id);
