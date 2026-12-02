@@ -26,13 +26,14 @@ Environment note (2026-12-02): this Windows machine has no Docker, no PostgreSQL
 
 ### P1b — camera / vision (dataset-driven)
 - [x] Download test datasets (`scripts/fetch_datasets.py`).
-- [ ] OpenCV plate localisation in `ocr-service` (`opencv-python-headless`): gray, bilateral, Canny, 4-corner contour, crop, Otsu; Tesseract `--psm 7`; return `bbox`.
-- [ ] Save plate crop to `evidence/<uuid>.jpg`, return path as `evidence_ref`.
+- [x] OpenCV plate localisation in `ocr-service` (bilateral, Canny, 4-corner contour with plate aspect ratio), Tesseract `--psm 7` over 3 preprocessing variants, layout-aware fix for O/0, I/1, B/8 confusions; returns `bbox`. Falls back to the whole image when the crop does not read.
+- [ ] Better plate detection: contour localisation hits only 9.5% of plates in `datasets/scenes` (IoU >= 0.5). Use a trained plate detector (e.g. YOLO plate model) if camera scenes matter.
+- [x] Plate crop saved to `EVIDENCE_DIR/<uuid>.jpg` (default `ocr-service/evidence/`, compose mounts `./evidence`), returned as `evidence_ref`. Uploads capped at 10 MB.
 - [ ] Simulator mode: pick image from `datasets/plates/`, call `/ocr`, post lane event with OCR plate + evidence.
 - [ ] Video source: `cv2.VideoCapture` on a file in `datasets/videos/`, sample every N frames.
 - [ ] Browser camera in operator console (`getUserMedia`) + upload-photo fallback; nginx `location /ocr/` proxy to `ocr-service:8001`.
 - [ ] Vehicle class from image (YOLOv8 COCO) mapped to rate classes; flag mismatch vs operator-chosen class.
-- [ ] Accuracy script: run `datasets/plates` through `/ocr`, compare with `labels.csv`, report exact-match % and character accuracy.
+- [x] Accuracy script `scripts/ocr_accuracy.py`: on 60 distinct plates, exact match 13.3% before tuning, 31.7% after; character accuracy 66.4%. `--scenes` measures localisation (9.5%). Tesseract is the ceiling; a trained OCR model (EasyOCR/PaddleOCR) is the next step if accuracy matters.
 - [ ] Synthetic Indian plate generator (PIL + blur/tilt/noise) for publishable demos and blacklist cases.
 - [ ] Seed 2–3 dataset plates into blacklist/exempt for demo.
 
