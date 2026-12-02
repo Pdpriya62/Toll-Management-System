@@ -9,10 +9,10 @@ const router = Router();
 router.get('/', authMiddleware, validate({ plazaId: [rules.id, false] }, 'query'), async (req, res) => {
   try {
     const { plazaId } = req.query;
-    const where = plazaId ? 'WHERE plaza_id = $1' : '';
+    const where = plazaId ? 'WHERE r.plaza_id = $1' : '';
     const params = plazaId ? [plazaId] : [];
     const result = await query(
-      `SELECT * FROM rate_cards ${where} ORDER BY vehicle_class, effective_from DESC`,
+      `SELECT r.*, p.code AS plaza_code FROM rate_cards r JOIN plazas p ON p.id = r.plaza_id ${where} ORDER BY r.vehicle_class, r.effective_from DESC`,
       params
     );
     res.json(result.rows);

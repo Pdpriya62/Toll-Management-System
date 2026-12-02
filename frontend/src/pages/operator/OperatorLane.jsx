@@ -232,6 +232,7 @@ function ShiftPanel({ laneId }) {
 
 export default function OperatorLane() {
   const [laneId, setLaneId] = useState(1);
+  const [lanes, setLanes] = useState([]);
   const [currentTxn, setCurrentTxn] = useState(null);
   const [transactions, setTransactions] = useState([]);
   const [laneStatus, setLaneStatus] = useState(null);
@@ -240,6 +241,12 @@ export default function OperatorLane() {
   const [evidenceRef, setEvidenceRef] = useState(null);
   const [cameraClass, setCameraClass] = useState(null);
   const { joinLane, onTransactionCreated, onTransactionUpdated } = useSocket();
+
+  useEffect(() => {
+    api.plazas.list()
+      .then(plazas => setLanes(plazas.flatMap(p => p.lanes.map(l => ({ ...l, plaza_code: p.code })))))
+      .catch(err => console.error(err));
+  }, []);
 
   const fetchLaneStatus = useCallback(async () => {
     try {
@@ -316,7 +323,12 @@ export default function OperatorLane() {
               onChange={(e) => setLaneId(Number(e.target.value))}
               className="px-3 py-2 border border-gray-300 rounded-lg"
             >
-              <option value={1}>Lane 1</option>
+              {lanes.length === 0 && <option value={laneId}>Lane {laneId}</option>}
+              {lanes.map(l => (
+                <option key={l.id} value={l.id} disabled={l.status !== 'OPEN'}>
+                  {l.plaza_code} · Lane {l.lane_number}{l.status !== 'OPEN' ? ' (closed)' : ''}
+                </option>
+              ))}
             </select>
             <span className={`px-3 py-1 rounded-full text-sm font-medium ${laneStatus?.status?.toUpperCase() === 'OPEN' ?'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'}`}>
               {laneStatus?.status || 'Unknown'}

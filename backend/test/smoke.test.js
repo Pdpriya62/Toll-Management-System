@@ -20,7 +20,7 @@ await initSchema(); await seedData();
 await initSchema(); // second start must not fail
 
 const app = express(); app.use(express.json());
-for (const r of ['auth', 'lanes', 'transactions', 'shifts', 'rates', 'reports', 'vehicles'])
+for (const r of ['auth', 'lanes', 'transactions', 'shifts', 'rates', 'reports', 'vehicles', 'plazas'])
   app.use('/api/' + r, (await import(B + '/routes/' + r + '.js')).default);
 const server = app.listen(0);
 const base = 'http://localhost:' + server.address().port + '/api';
@@ -112,6 +112,33 @@ test('blacklisted plate goes to EXCEPTION; exempt plate passes free; EXEMPT refu
   const refused = await call('POST', '/lanes/event', { laneId: 1, vehicleClass: 'CAR', vehicleNumber: 'MH01AA1111', paymentMode: 'EXEMPT' }, op);
   assert.equal(refused.status, 400);
   assert.equal((await call('POST', '/lanes/event', { laneId: 1, vehicleClass: 'CAR', paymentMode: 'EXEMPT' }, op)).status, 400);
+});
+
+test('plaza and lane management; closed lanes refuse vehicles', async () => {
+  const op = await login('operator', 'op123'), sup = await login('supervisor', 'admin123');
+  assert.equal((await call('POST', '/plazas', { name: 'North', code: 'NP01' }, op)).status, 403);
+  const plaza = await call('POST', '/plazas', { name: 'North Plaza', code: 'NP01' }, sup);
+  assert.equal(plaza.status, 201);
+  assert.equal((await call('POST', '/plazas', { name: 'Dup', code: 'NP01' }, sup)).status, 409);
+  assert.equal((await call('POST', '/plazas', { name: 'Bad', code: 'no spaces' }, sup)).status, 400);
+  assert.equal((await call('PATCH', '/plazas/' + plaza.body.id, { name: 'North Gate' }, sup)).body.name, 'North Gate');
+
+  const lane = await call('POST', '/plazas/' + plaza.body.id + '/lanes', { laneNumber: 1 }, sup);
+  assert.equal(lane.status, 201);
+  assert.equal((await call('POST', '/plazas/' + plaza.body.id + '/lanes', { laneNumber: 1 }, sup)).status, 409);
+  assert.equal((await call('POST', '/plazas/9999/lanes', { laneNumber: 1 }, sup)).status, 404);
+
+  const list = (await call('GET', '/plazas', null, op)).body;
+  const north = list.find((p) => p.code === 'NP01');
+  assert.deepEqual(north.lanes.map((l) => l.lane_number), [1]);
+
+  // New plaza has no rate card yet; closing the lane blocks vehicles regardless.
+  assert.equal((await call('PATCH', '/plazas/lanes/' + lane.body.id, { status: 'CLOSED' }, sup)).body.status, 'CLOSED');
+  const refused = await call('POST', '/lanes/event', { laneId: lane.body.id, vehicleClass: 'CAR' }, op);
+  assert.equal(refused.status, 409);
+  assert.equal((await call('POST', '/lanes/event', { laneId: 9999, vehicleClass: 'CAR' }, op)).status, 404);
+  assert.equal((await call('PATCH', '/plazas/lanes/' + lane.body.id, { status: 'OPEN' }, sup)).status, 200);
+  assert.equal((await call('POST', '/lanes/event', { laneId: lane.body.id, vehicleClass: 'CAR' }, op)).status, 400, 'no rate card on new plaza');
 });
 
 test('bad input gets 400, plates are normalized', async () => {

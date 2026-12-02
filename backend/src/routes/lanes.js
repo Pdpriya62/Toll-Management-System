@@ -26,6 +26,10 @@ router.post('/event', authMiddleware, roleMiddleware('operator'), validate({
   try {
     const { laneId, vehicleClass, vehicleNumber, evidenceRef } = req.body;
     const operatorId = req.user.id;
+    const lane = (await query('SELECT status FROM lanes WHERE id = $1', [laneId])).rows[0];
+    if (!lane) return res.status(404).json({ error: 'Lane not found' });
+    if (lane.status !== 'OPEN') return res.status(409).json({ error: 'Lane is closed' });
+
     let paymentMode = req.body.paymentMode || 'CASH';
     let fee = await calculateFee(laneId, vehicleClass);
     let status = 'INITIATED';

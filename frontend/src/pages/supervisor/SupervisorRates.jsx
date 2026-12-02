@@ -21,10 +21,9 @@ export default function SupervisorRates() {
 
   const fetchPlazas = async () => {
     try {
-      const ratesData = await api.rates.list();
-      const uniquePlazas = [...new Map(ratesData.map(r => [r.plaza_id, { id: r.plaza_id, code: r.plaza_code }])).values()];
-      setPlazas(uniquePlazas);
-      if (uniquePlazas.length && !form.plazaId) setForm(f => ({ ...f, plazaId: uniquePlazas[0].id }));
+      const list = await api.plazas.list();
+      setPlazas(list);
+      if (list.length && !form.plazaId) setForm(f => ({ ...f, plazaId: list[0].id }));
     } catch (err) { console.error(err); }
   };
 

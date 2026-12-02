@@ -34,6 +34,13 @@ export const api = {
   transactions: {
     list: (status) => request(`/api/transactions?status=${status}`),
   },
+  plazas: {
+    list: () => request('/api/plazas'),
+    create: (name, code) => request('/api/plazas', { method: 'POST', body: JSON.stringify({ name, code }) }),
+    rename: (id, name) => request(`/api/plazas/${id}`, { method: 'PATCH', body: JSON.stringify({ name }) }),
+    addLane: (plazaId, laneNumber) => request(`/api/plazas/${plazaId}/lanes`, { method: 'POST', body: JSON.stringify({ laneNumber }) }),
+    setLaneStatus: (laneId, status) => request(`/api/plazas/lanes/${laneId}`, { method: 'PATCH', body: JSON.stringify({ status }) }),
+  },
   shifts: {
     current: () => request('/api/shifts/current'),
     open: (laneId) => request('/api/shifts/open', { method: 'POST', body: JSON.stringify({ laneId }) }),
