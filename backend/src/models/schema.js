@@ -68,5 +68,12 @@ export async function seedData() {
     );
   }
 
+  // Opt-in demo vehicles. Plates come from scripts/synth_plates.py (default seed), so they are fake
+  // and the simulator in PLATE_IMAGES mode can hit them.
+  if (process.env.SEED_DEMO === 'true') {
+    await query(`INSERT INTO blacklist (vehicle_number, reason) VALUES ('DL90TM2737', 'Demo: reported stolen') ON CONFLICT (vehicle_number) DO NOTHING`);
+    await query(`INSERT INTO exempt_vehicles (vehicle_number, reason) VALUES ('GJ29A8807', 'Demo: ambulance') ON CONFLICT (vehicle_number) DO NOTHING`);
+  }
+
   console.log('Seed data inserted');
 }
