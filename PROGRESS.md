@@ -41,7 +41,7 @@ Environment note (2026-12-02): this Windows machine has no Docker, no PostgreSQL
 - [x] Business day is `APP_TZ` (default `Asia/Kolkata`, `config/time.js`): DB session timezone set on the pool, report defaults use `today()`, frontend uses the browser's local date. Rows written before this change were stored in the DB server's timezone (UTC in Docker) and read 5h30 early.
 - [x] Tests: `TRANSITIONS`, `calculateFee`, role guards (operator gets 403 on `POST /api/rates`). In `backend/test/transactions.test.js`.
 - [x] GitHub Actions CI (`.github/workflows/ci.yml`): backend `npm test`, frontend `npm run build`, OCR `pytest`. No linter configured yet. Not run on GitHub yet (nothing pushed).
-- [ ] Real migrations (node-pg-migrate) instead of startup `CREATE TABLE IF NOT EXISTS`.
+- [x] Migrations: `backend/migrations/*.sql` applied once each, in order, at startup (`initSchema`, ~30 lines, no new dependency, advisory lock, `schema_migrations` table). `001_baseline.sql` is the old schema and was adopted by an existing DB. Forward-only.
 - [x] Rate limit `/api/auth/login`: 10 failed tries per IP+username per 15 min, then 429 (in-memory).
 - [x] `VITE_API_BASE` passed as Docker build arg (`frontend/Dockerfile` `ARG`, compose `build.args`).
 - [x] Rename `README (2).md` to `README.md`; document real run steps, logins and tests.

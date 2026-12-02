@@ -4,7 +4,7 @@ Scaled-down build of the Enterprise TMS HLD (`../Enterprise_TMS_High_Level_Desig
 
 ## Layout
 - `backend/` — Express + PostgreSQL + Socket.io (ES modules). Entry `src/index.js`.
-  - Schema and seed: `src/models/schema.js` (single source of truth; runs on every startup).
+  - Schema: `backend/migrations/NNN_name.sql`, applied in order on startup by `initSchema` in `src/models/schema.js` (recorded in `schema_migrations`). Never edit an applied migration; add a new file. Seed data: `seedData` in the same file.
   - Transaction state machine and fee lookup: `src/services/fee.js` (`TRANSITIONS`).
   - Audit writes: `src/services/audit.js` (`entity_type`, `entity_id`).
   - Auth: `src/middleware/auth.js` (`authMiddleware`, `roleMiddleware`).
@@ -24,7 +24,7 @@ cd device-simulator && npm install && node simulate.js
 ```
 Dev logins (seeded in `schema.js`): `supervisor` / `admin123`, `operator` / `op123`.
 
-Schema uses `CREATE TABLE IF NOT EXISTS`, so column changes do NOT reach an existing DB. Reset with `docker compose down -v` until migrations exist.
+Schema changes go in a new `backend/migrations/NNN_*.sql` file; the backend applies pending ones at startup.
 
 ## Datasets (no real cameras — recorded data stands in for them)
 `datasets/` is gitignored. Rebuild with `pip install huggingface_hub pandas pyarrow && python scripts/fetch_datasets.py`.

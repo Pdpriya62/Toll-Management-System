@@ -138,7 +138,7 @@ cd backend && npm test               # mocked DB, no Postgres needed
 cd ocr-service && python -m pytest   # plate regex
 ```
 
-The schema is created with `CREATE TABLE IF NOT EXISTS`, so column changes do not reach an existing database. Reset with `docker compose down -v`.
+Schema changes live in `backend/migrations/*.sql` and are applied automatically when the backend starts.
 
 ---
 
