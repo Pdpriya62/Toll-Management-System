@@ -40,7 +40,7 @@ Environment note (2026-12-02): this Windows machine has no Docker, no PostgreSQL
 - [ ] Reports and lane summary count `VOIDED` transactions in revenue (smoke run: 370 with a voided 50). Decide the rule, then filter.
 - [ ] Report dates use `toISOString()` (UTC) but `DATE(initiated_at)` uses DB time; near midnight IST rows land on the wrong day.
 - [x] Tests: `TRANSITIONS`, `calculateFee`, role guards (operator gets 403 on `POST /api/rates`). In `backend/test/transactions.test.js`.
-- [ ] GitHub Actions CI (lint + test).
+- [x] GitHub Actions CI (`.github/workflows/ci.yml`): backend `npm test`, frontend `npm run build`, OCR `pytest`. No linter configured yet. Not run on GitHub yet (nothing pushed).
 - [ ] Real migrations (node-pg-migrate) instead of startup `CREATE TABLE IF NOT EXISTS`.
 - [x] Rate limit `/api/auth/login`: 10 failed tries per IP+username per 15 min, then 429 (in-memory).
 - [x] `VITE_API_BASE` passed as Docker build arg (`frontend/Dockerfile` `ARG`, compose `build.args`).
