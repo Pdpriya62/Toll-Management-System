@@ -1,10 +1,15 @@
-import fetch from 'node-fetch';
+import { readdir, readFile } from 'node:fs/promises';
+import { join } from 'node:path';
 import { io } from 'socket.io-client';
 
 const API_BASE = process.env.API_BASE || 'http://localhost:3001';
 const LANE_ID = parseInt(process.env.LANE_ID) || 1;
 const OPERATOR_USER = process.env.OPERATOR_USER || 'operator';
 const OPERATOR_PASS = process.env.OPERATOR_PASS || 'op123';
+// Camera stand-in: set PLATE_IMAGES to a folder of plate photos (e.g. ../datasets/synthetic)
+// and each vehicle's plate comes from the OCR service instead of a random string.
+const PLATE_IMAGES = process.env.PLATE_IMAGES;
+const OCR_BASE = process.env.OCR_BASE || 'http://localhost:8001';
 
 const vehicleClasses = ['CAR', 'LCV', 'TRUCK', 'BUS', 'TWO_WHEELER'];
 const paymentModes = ['CASH', 'QR', 'FASTAG'];
@@ -12,12 +17,29 @@ const paymentModes = ['CASH', 'QR', 'FASTAG'];
 let authToken = null;
 let socket = null;
 
+const pick = (items) => items[Math.floor(Math.random() * items.length)];
+
+// Indian format: state, 2-digit district, series letters, 4-digit number (e.g. MH12AB1234).
 function randomPlate() {
   const states = ['MH', 'DL', 'KA', 'TN', 'GJ', 'UP', 'RJ', 'WB'];
-  const state = states[Math.floor(Math.random() * states.length)];
-  const num = Math.floor(1000 + Math.random() * 9000);
-  const letters = String.fromCharCode(65 + Math.floor(Math.random() * 26)) + String.fromCharCode(65 + Math.floor(Math.random() * 26));
-  return `${state}${num}${letters}`;
+  const district = String(1 + Math.floor(Math.random() * 99)).padStart(2, '0');
+  const series = pick('ABCDEFGHJKLMNPRSTUVWXYZ') + pick('ABCDEFGHJKLMNPRSTUVWXYZ');
+  const number = String(1 + Math.floor(Math.random() * 9999)).padStart(4, '0');
+  return `${pick(states)}${district}${series}${number}`;
+}
+
+let plateFiles;
+async function plateFromCamera() {
+  plateFiles ??= (await readdir(PLATE_IMAGES)).filter((f) => /\.(jpe?g|png)$/i.test(f));
+  if (!plateFiles.length) throw new Error(`No images in ${PLATE_IMAGES}`);
+  const file = pick(plateFiles);
+  const body = new FormData();
+  body.append('file', new Blob([await readFile(join(PLATE_IMAGES, file))], { type: 'image/jpeg' }), file);
+  const res = await fetch(`${OCR_BASE}/ocr`, { method: 'POST', body });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.detail || 'OCR failed');
+  console.log(`📷 ${file}: OCR read ${data.plate_number}${data.matched ? '' : ' (unsure)'}`);
+  return { vehicleNumber: data.matched ? data.plate_number : undefined, evidenceRef: data.evidence_ref };
 }
 
 async function login() {
@@ -33,7 +55,7 @@ async function login() {
   return data.token;
 }
 
-async function sendLaneEvent(vehicleClass, vehicleNumber, paymentMode) {
+async function sendLaneEvent(vehicleClass, vehicleNumber, paymentMode, evidenceRef) {
   const res = await fetch(`${API_BASE}/api/lanes/event`, {
     method: 'POST',
     headers: {
@@ -45,7 +67,7 @@ async function sendLaneEvent(vehicleClass, vehicleNumber, paymentMode) {
       vehicleClass,
       vehicleNumber,
       paymentMode,
-      evidenceRef: `IMG_${Date.now()}`,
+      evidenceRef,
     }),
   });
   const data = await res.json();
@@ -93,15 +115,21 @@ function connectSocket() {
 }
 
 async function simulateVehicle() {
-  const vehicleClass = vehicleClasses[Math.floor(Math.random() * vehicleClasses.length)];
-  const vehicleNumber = randomPlate();
-  const paymentMode = paymentModes[Math.floor(Math.random() * paymentModes.length)];
-
-  console.log(`\n🚗 Vehicle detected: ${vehicleNumber} (${vehicleClass}) - ${paymentMode}`);
+  const vehicleClass = pick(vehicleClasses);
+  const paymentMode = pick(paymentModes);
 
   try {
-    const txn = await sendLaneEvent(vehicleClass, vehicleNumber, paymentMode);
+    const { vehicleNumber, evidenceRef } = PLATE_IMAGES
+      ? await plateFromCamera()
+      : { vehicleNumber: randomPlate(), evidenceRef: `IMG_${Date.now()}` };
+    console.log(`\n🚗 Vehicle detected: ${vehicleNumber || 'unread plate'} (${vehicleClass}) - ${paymentMode}`);
+
+    const txn = await sendLaneEvent(vehicleClass, vehicleNumber, paymentMode, evidenceRef);
     console.log('✅ Transaction created:', txn.id, 'Status:', txn.status);
+    if (txn.status === 'EXCEPTION') {
+      console.log('⛔', txn.exception_reason, '- barrier stays closed, waiting for supervisor');
+      return;
+    }
 
     // Auto-transition through states
     setTimeout(async () => {
