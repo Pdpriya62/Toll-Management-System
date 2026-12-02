@@ -15,8 +15,8 @@ export default function Login() {
     setError('');
     setLoading(true);
     try {
-      await login(username, password);
-      navigate(username === 'supervisor' ? '/supervisor' : '/operator');
+      const { user } = await login(username, password);
+      navigate(user.role === 'supervisor' ? '/supervisor' : '/operator');
     } catch (err) {
       setError(err.message);
     } finally {

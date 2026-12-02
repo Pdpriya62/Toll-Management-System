@@ -9,6 +9,7 @@ export default function SupervisorLayout() {
     { path: '/supervisor', label: 'Dashboard' },
     { path: '/supervisor/rates', label: 'Rates' },
     { path: '/supervisor/reports', label: 'Reports' },
+    { path: '/supervisor/vehicles', label: 'Vehicles' },
   ];
 
   return (
