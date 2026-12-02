@@ -8,6 +8,36 @@ import { today } from '../config/time.js';
 
 const router = Router();
 
+const RETURN_DISCOUNT = 0.5; // return within 24 h costs half: 1.5x single for the round trip
+
+// Active monthly pass for this plate at the lane's plaza and class.
+async function findPass(vehicleNumber, laneId, vehicleClass) {
+  const result = await query(
+    `SELECT * FROM monthly_passes
+     WHERE vehicle_number = $1 AND vehicle_class = $3 AND active
+       AND plaza_id = (SELECT plaza_id FROM lanes WHERE id = $2)
+       AND CURRENT_DATE BETWEEN valid_from AND valid_to
+     LIMIT 1`,
+    [vehicleNumber, laneId, vehicleClass]
+  );
+  return result.rows[0];
+}
+
+// Latest paid single trip in the last 24 h at this plaza that has not been returned yet.
+async function findOutboundTrip(vehicleNumber, laneId, vehicleClass) {
+  const result = await query(
+    `SELECT t.id FROM transactions t
+     WHERE t.vehicle_number = $1 AND t.vehicle_class = $3
+       AND t.plaza_id = (SELECT plaza_id FROM lanes WHERE id = $2)
+       AND t.initiated_at > NOW() - INTERVAL '24 hours'
+       AND t.status NOT IN ('VOIDED', 'EXCEPTION') AND t.fee > 0 AND t.return_of_id IS NULL
+       AND NOT EXISTS (SELECT 1 FROM transactions r WHERE r.return_of_id = t.id)
+     ORDER BY t.initiated_at DESC LIMIT 1`,
+    [vehicleNumber, laneId, vehicleClass]
+  );
+  return result.rows[0];
+}
+
 async function lookupVehicle(vehicleNumber) {
   const [blacklist, exempt] = await Promise.all([
     query('SELECT * FROM blacklist WHERE vehicle_number = $1 AND active = true', [vehicleNumber]),
@@ -38,11 +68,23 @@ router.post('/event', authMiddleware, roleMiddleware('operator'), validate({
     // Listed exempt vehicles pass free; EXEMPT is refused for anyone else.
     // A blacklisted vehicle is recorded straight into EXCEPTION for a supervisor to resolve.
     const { blacklist, exempt } = vehicleNumber ? await lookupVehicle(vehicleNumber) : {};
+    let returnOfId = null;
     if (exempt) {
       paymentMode = 'EXEMPT';
       fee = 0;
     } else if (paymentMode === 'EXEMPT') {
       return res.status(400).json({ error: 'Only vehicles on the exempt list can pass as EXEMPT' });
+    } else if (vehicleNumber && await findPass(vehicleNumber, laneId, vehicleClass)) {
+      paymentMode = 'PASS';
+      fee = 0;
+    } else if (paymentMode === 'PASS') {
+      return res.status(400).json({ error: 'No active monthly pass for this vehicle, class and plaza' });
+    } else if (vehicleNumber && !blacklist) {
+      const outbound = await findOutboundTrip(vehicleNumber, laneId, vehicleClass);
+      if (outbound) {
+        returnOfId = outbound.id;
+        fee = Math.round(fee * RETURN_DISCOUNT * 100) / 100;
+      }
     }
     if (paymentMode === 'FASTAG' && !vehicleNumber) {
       return res.status(400).json({ error: 'FASTag payment needs the vehicle number' });
@@ -62,6 +104,7 @@ router.post('/event', authMiddleware, roleMiddleware('operator'), validate({
       operatorId,
       status,
       exceptionReason,
+      returnOfId,
     });
 
     emitLaneEvent(laneId, 'transaction_created', transaction);

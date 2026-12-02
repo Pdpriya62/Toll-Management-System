@@ -52,7 +52,7 @@ Environment note (2026-12-02): this Windows machine has no Docker, no PostgreSQL
 ### P3 — HLD stretch
 - [x] Blacklist and exempt enforced on `POST /api/lanes/event`: blacklisted plate is created as `EXCEPTION` with `exception_reason` (operator sees alert; only a supervisor can settle or void an `EXCEPTION`); listed exempt plate becomes `EXEMPT` with fee 0; `EXEMPT` refused for unlisted plates. Operator card gets a "Next vehicle" button (the form never came back before) and a `React.Fragment` crash fix.
 - [ ] Offline queue and replay on DB reconnect.
-- [ ] Monthly pass; return journey detection.
+- [x] Monthly pass and return journey (`migrations/004_passes_returns.sql`): active pass for plate + class + plaza records `PASS` at fee 0; return within 24 h of a paid, non-voided single trip at the same plaza and class costs 50% (`return_of_id`, each trip returned once). Precedence: exempt, pass, return, normal. Passes page sells/deactivates; operator card shows pass and return badges. Pass sale price is stored but not yet in revenue reports.
 - [x] Device health: `migrations/002_devices.sql`, `POST /api/devices/heartbeat`, `GET /api/devices` (offline after 30 s without heartbeat), Devices page (polls every 5 s). Simulator reports camera/RFID/barrier every 10 s.
 - [x] FASTag mock wallet: `migrations/003_fastag.sql`; FASTAG lane event debits the wallet in the same DB transaction (declined if no tag or low balance; blacklist hits not charged); VOIDED refunds; supervisor issues tags and tops up (`/api/fastag`, FASTag page); every wallet change audited. Simulator falls back to CASH on decline.
 

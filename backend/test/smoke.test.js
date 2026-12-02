@@ -20,7 +20,7 @@ await initSchema(); await seedData();
 await initSchema(); // second start must not fail
 
 const app = express(); app.use(express.json());
-for (const r of ['auth', 'lanes', 'transactions', 'shifts', 'rates', 'reports', 'vehicles', 'plazas', 'devices', 'fastag'])
+for (const r of ['auth', 'lanes', 'transactions', 'shifts', 'rates', 'reports', 'vehicles', 'plazas', 'devices', 'fastag', 'passes'])
   app.use('/api/' + r, (await import(B + '/routes/' + r + '.js')).default);
 const server = app.listen(0);
 const base = 'http://localhost:' + server.address().port + '/api';
@@ -183,6 +183,34 @@ test('FASTag wallet is debited, declined when short, refunded on void', async ()
   assert.equal((await call('POST', '/fastag/' + wallet.body.id + '/topup', { amount: -5 }, sup)).status, 400);
   const audit = await call('GET', '/lanes/audit/fastag_wallets/' + wallet.body.id, null, sup);
   assert.deepEqual(audit.body.map((a) => a.action).sort(), ['CREATE', 'DEBIT', 'REFUND', 'TOPUP']);
+});
+
+test('monthly pass rides free; return within 24 h pays half, once', async () => {
+  const op = await login('operator', 'op123'), sup = await login('supervisor', 'admin123');
+  const ev = (body) => call('POST', '/lanes/event', { laneId: 1, vehicleClass: 'CAR', ...body }, op);
+
+  assert.equal((await ev({ vehicleNumber: 'MH04PS0001', paymentMode: 'PASS' })).status, 400, 'no pass yet');
+  const pass = await call('POST', '/passes', { vehicleNumber: 'mh04 ps 0001', vehicleClass: 'CAR', plazaId: 1, amount: 900 }, sup);
+  assert.equal(pass.status, 201);
+  const free = await ev({ vehicleNumber: 'MH04PS0001' });
+  assert.equal(free.body.payment_mode, 'PASS');
+  assert.equal(Number(free.body.fee), 0);
+  const truck = await ev({ vehicleNumber: 'MH04PS0001', vehicleClass: 'TRUCK' });
+  assert.equal(Number(truck.body.fee), 120, 'pass covers its class only');
+  assert.equal((await call('POST', '/passes/' + pass.body.id + '/deactivate', null, sup)).body.active, false);
+  assert.notEqual((await ev({ vehicleNumber: 'MH04PS0001' })).body.payment_mode, 'PASS');
+  assert.equal((await call('POST', '/passes', { vehicleNumber: 'MH04PS0002', vehicleClass: 'CAR', plazaId: 1, validFrom: '2026-02-10', validTo: '2026-02-01' }, sup)).status, 400);
+
+  const out = await ev({ vehicleNumber: 'GJ05RT0001' });
+  assert.equal(Number(out.body.fee), 50);
+  const back = await ev({ vehicleNumber: 'GJ05RT0001' });
+  assert.equal(Number(back.body.fee), 25);
+  assert.equal(back.body.return_of_id, out.body.id);
+  assert.equal(Number((await ev({ vehicleNumber: 'GJ05RT0001' })).body.fee), 50, 'third trip is a new single');
+
+  const voided = await ev({ vehicleNumber: 'GJ05RT0002' });
+  await call('PATCH', '/transactions/' + voided.body.id + '/transition', { status: 'VOIDED' }, sup);
+  assert.equal(Number((await ev({ vehicleNumber: 'GJ05RT0002' })).body.fee), 50, 'voided trip gives no return');
 });
 
 test('bad input gets 400, plates are normalized', async () => {

@@ -29,7 +29,7 @@ export async function calculateFee(laneId, vehicleClass) {
   return parseFloat(result.rows[0].fee);
 }
 
-export async function processTransaction({ laneId, vehicleClass, vehicleNumber, fee, paymentMode, evidenceRef, operatorId, status = 'INITIATED', exceptionReason = null }) {
+export async function processTransaction({ laneId, vehicleClass, vehicleNumber, fee, paymentMode, evidenceRef, operatorId, status = 'INITIATED', exceptionReason = null, returnOfId = null }) {
   const client = await getClient();
   try {
     await client.query('BEGIN');
@@ -47,10 +47,10 @@ export async function processTransaction({ laneId, vehicleClass, vehicleNumber, 
     }
 
     const result = await client.query(
-      `INSERT INTO transactions (plaza_id, lane_id, vehicle_class, vehicle_number, fee, payment_mode, evidence_ref, operator_id, shift_id, status, exception_reason, fastag_wallet_id)
-       VALUES ((SELECT plaza_id FROM lanes WHERE id = $1), $1, $2, $3, $4, $5, $6, $7, (SELECT id FROM shifts WHERE operator_id = $7 AND status = 'open'), $8, $9, $10)
+      `INSERT INTO transactions (plaza_id, lane_id, vehicle_class, vehicle_number, fee, payment_mode, evidence_ref, operator_id, shift_id, status, exception_reason, fastag_wallet_id, return_of_id)
+       VALUES ((SELECT plaza_id FROM lanes WHERE id = $1), $1, $2, $3, $4, $5, $6, $7, (SELECT id FROM shifts WHERE operator_id = $7 AND status = 'open'), $8, $9, $10, $11)
        RETURNING *`,
-      [laneId, vehicleClass, vehicleNumber, fee, paymentMode, evidenceRef, operatorId, status, exceptionReason, wallet?.id ?? null]
+      [laneId, vehicleClass, vehicleNumber, fee, paymentMode, evidenceRef, operatorId, status, exceptionReason, wallet?.id ?? null, returnOfId]
     );
 
     const transaction = result.rows[0];

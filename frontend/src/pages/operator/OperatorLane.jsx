@@ -45,6 +45,8 @@ function VehicleCard({ txn, onTransition, onNext, disabled }) {
         <div>
           <h2 className="text-2xl font-bold text-gray-800">{txn.vehicle_class}</h2>
           <p className="text-gray-500">Plate: {txn.vehicle_number || '—'}</p>
+          {txn.payment_mode === 'PASS' && <p className="mt-1 inline-block px-2 py-0.5 text-xs font-medium rounded bg-indigo-100 text-indigo-800">Monthly pass: no charge</p>}
+          {txn.return_of_id && <p className="mt-1 inline-block px-2 py-0.5 text-xs font-medium rounded bg-teal-100 text-teal-800">Return journey within 24 h: half fare (trip #{txn.return_of_id})</p>}
         </div>
         <StatusBadge status={txn.status} />
       </div>

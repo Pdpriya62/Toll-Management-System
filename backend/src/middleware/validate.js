@@ -1,5 +1,5 @@
 // Request checks at the API boundary. Bad input gets a 400 instead of a Postgres error and a 500.
-export const PAYMENT_MODES = ['CASH', 'QR', 'FASTAG', 'EXEMPT'];
+export const PAYMENT_MODES = ['CASH', 'QR', 'FASTAG', 'EXEMPT', 'PASS'];
 export const STATUSES = ['INITIATED', 'VALIDATED', 'AUTHORIZED', 'COMPLETED', 'SETTLED', 'EXCEPTION', 'VOIDED'];
 
 // Plates are stored as uppercase letters and digits only, so "mh-12 ab 1234" matches "MH12AB1234".

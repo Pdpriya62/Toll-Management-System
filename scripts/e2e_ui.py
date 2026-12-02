@@ -139,6 +139,35 @@ with sync_playwright() as p:
     row.get_by_label('Top up amount for TS09FT0001').fill('100')
     row.get_by_role('button', name='Add').click()
     expect(row.locator('td').nth(2)).to_have_text(f'₹{before + 100:.2f}'); step('FASTag top-up')
+
+    import random
+    plate = f'KA{random.randint(10, 99)}PS{random.randint(1000, 9999)}'
+    sup.get_by_role('link', name='Passes').click()
+    sup.get_by_label('Vehicle number').fill(plate)
+    sup.get_by_role('button', name='Sell pass').click()
+    expect(sup.locator('tr').filter(has_text=plate).get_by_text('Valid', exact=True)).to_be_visible(); step('pass sold')
+
+    def detect(number):
+        op.fill('#vehicleNumber', number)
+        op.get_by_role('button', name='Detect Vehicle').click()
+
+    detect(plate)
+    expect(op.get_by_text('Monthly pass: no charge')).to_be_visible(); step('operator sees pass, no charge')
+    op.get_by_role('button', name='Validated').click()
+    op.get_by_role('button', name='Authorized').click()
+    op.get_by_role('button', name='Completed').click()
+    op.get_by_role('button', name='Settled').click()
+    op.get_by_role('button', name='Next vehicle').click()
+
+    trip = f'TN{random.randint(10, 99)}RJ{random.randint(1000, 9999)}'
+    detect(trip)
+    expect(op.get_by_text(f'Plate: {trip}')).to_be_visible()
+    for label in ('Validated', 'Authorized', 'Completed', 'Settled'):
+        op.get_by_role('button', name=label).click()
+    op.get_by_role('button', name='Next vehicle').click()
+    detect(trip)
+    expect(op.get_by_text('Return journey within 24 h: half fare')).to_be_visible(); step('operator sees return journey half fare')
+    op.screenshot(path=f'{OUT}/op_return.png', full_page=True)
     b.close()
 
 print('ERRORS:', *errors, sep='\n  ')

@@ -13,6 +13,7 @@ export default function SupervisorLayout() {
     { path: '/supervisor/plazas', label: 'Plazas' },
     { path: '/supervisor/devices', label: 'Devices' },
     { path: '/supervisor/fastag', label: 'FASTag' },
+    { path: '/supervisor/passes', label: 'Passes' },
   ];
 
   return (

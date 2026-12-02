@@ -46,6 +46,11 @@ export const api = {
     create: (vehicleNumber, tagId, balance) => request('/api/fastag', { method: 'POST', body: JSON.stringify({ vehicleNumber, tagId, balance }) }),
     topup: (id, amount) => request(`/api/fastag/${id}/topup`, { method: 'POST', body: JSON.stringify({ amount }) }),
   },
+  passes: {
+    list: () => request('/api/passes'),
+    create: (data) => request('/api/passes', { method: 'POST', body: JSON.stringify(data) }),
+    deactivate: (id) => request(`/api/passes/${id}/deactivate`, { method: 'POST' }),
+  },
   devices: {
     list: () => request('/api/devices'),
   },
