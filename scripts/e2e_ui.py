@@ -61,7 +61,7 @@ with sync_playwright() as p:
     import csv
     first = next(csv.DictReader(open(os.path.join(SYNTH, 'labels.csv'))))
     op.locator('input[type=file]').set_input_files(os.path.join(SYNTH, first['file']))
-    expect(op.get_by_role('status')).to_have_text('Read ' + first['plate_text'], timeout=20000)
+    expect(op.get_by_role('status')).to_contain_text('Read ' + first['plate_text'], timeout=20000)
     assert op.input_value('#vehicleNumber') == first['plate_text']
     step('photo upload fills plate ' + first['plate_text'])
     op.get_by_role('button', name='Detect Vehicle').click()

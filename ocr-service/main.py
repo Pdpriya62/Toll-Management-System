@@ -8,6 +8,8 @@ import re
 import uuid
 import uvicorn
 
+from vehicle import detect_vehicle_class
+
 app = FastAPI(title="TollEase OCR Service")
 
 app.add_middleware(
@@ -88,7 +90,7 @@ def read_plate(gray):
     return clean_plate_text(first_raw)[:10], first_raw, False
 
 
-def recognise(image_bytes: bytes, save_evidence: bool = True) -> dict:
+def recognise(image_bytes: bytes, save_evidence: bool = True, detect_class: bool = True) -> dict:
     image = cv2.imdecode(np.frombuffer(image_bytes, np.uint8), cv2.IMREAD_COLOR)
     if image is None:
         raise ValueError("Could not decode image")
@@ -116,6 +118,7 @@ def recognise(image_bytes: bytes, save_evidence: bool = True) -> dict:
         "matched": matched,
         "bbox": {"x": bbox[0], "y": bbox[1], "w": bbox[2], "h": bbox[3]} if bbox else None,
         "evidence_ref": evidence_ref,
+        "vehicle_class": detect_vehicle_class(image) if detect_class else None,
     }
 
 

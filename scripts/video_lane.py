@@ -36,7 +36,7 @@ def main():
     ap.add_argument('--every', type=int, default=10, help='run OCR on every N-th frame')
     ap.add_argument('--cooldown', type=float, default=30, help='seconds before the same plate can trigger again')
     ap.add_argument('--confirm', type=int, default=2, help='identical reads needed in a row before posting')
-    ap.add_argument('--class', dest='vehicle_class', default='CAR')
+    ap.add_argument('--class', dest='vehicle_class', default='CAR', help='used when no vehicle class is detected')
     ap.add_argument('--dry-run', action='store_true', help='print plates, do not call the API')
     args = ap.parse_args()
 
@@ -67,9 +67,10 @@ def main():
             continue
         last_seen[plate] = time.time()
         if args.dry_run:
-            print(f'frame {frame_no}: {plate}')
+            print(f'frame {frame_no}: {plate} {result["vehicle_class"] or ""}')
             continue
-        txn = post('/api/lanes/event', {'laneId': lane, 'vehicleClass': args.vehicle_class,
+        vehicle_class = result['vehicle_class'] or args.vehicle_class  # camera class when the model is installed
+        txn = post('/api/lanes/event', {'laneId': lane, 'vehicleClass': vehicle_class,
                                         'vehicleNumber': plate, 'evidenceRef': result['evidence_ref']}, token)
         print(f'frame {frame_no}: {plate} -> transaction {txn["id"]} {txn["status"]}')
     cap.release()

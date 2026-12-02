@@ -47,3 +47,6 @@ venv/
 datasets/
 evidence/
 .pytest_cache/
+
+# Model weights (downloaded on first use)
+*.pt

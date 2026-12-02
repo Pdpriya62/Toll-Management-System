@@ -1,0 +1,2 @@
+# Optional: vehicle class detection (pulls in PyTorch, ~1 GB). Install on top of requirements.txt.
+ultralytics==8.4.220

@@ -87,7 +87,7 @@ def main():
         if not os.path.exists(path):
             path = os.path.join(args.dir, row['file'])
         with open(path, 'rb') as f:
-            result = recognise(f.read(), save_evidence=False)
+            result = recognise(f.read(), save_evidence=False, detect_class=False)
         truth, got = row['plate_text'].upper(), result['plate_number']
         exact += got == truth
         total_chars += len(truth)

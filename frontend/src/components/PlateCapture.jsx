@@ -35,7 +35,8 @@ export default function PlateCapture({ onResult }) {
     setStatus('Reading plate...');
     try {
       const result = await recognisePlate(blob);
-      setStatus(result.matched ? `Read ${result.plate_number}` : `Unsure read "${result.plate_number}". Check it before detecting.`);
+      const cls = result.vehicle_class ? ` (camera sees ${result.vehicle_class})` : '';
+      setStatus(result.matched ? `Read ${result.plate_number}${cls}` : `Unsure read "${result.plate_number}". Check it before detecting.${cls}`);
       onResult(result);
     } catch (err) {
       setStatus(err.message);

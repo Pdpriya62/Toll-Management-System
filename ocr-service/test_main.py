@@ -28,3 +28,10 @@ def test_fix_by_layout_repairs_confusions():
     assert fix_by_layout("MHO1DE278O") == "MH01DE2780"
     assert fix_by_layout("KA0SAB12B4") == "KA05AB1284"
     assert fix_by_layout("HELLO") is None
+
+
+def test_pick_rate_class_prefers_largest_confident_vehicle():
+    from vehicle import pick_rate_class
+    assert pick_rate_class([('car', 0.9, 100), ('bus', 0.8, 900), ('person', 0.99, 5000)]) == 'BUS'
+    assert pick_rate_class([('truck', 0.2, 900), ('motorcycle', 0.6, 50)]) == 'TWO_WHEELER'
+    assert pick_rate_class([('person', 0.9, 100)]) is None

@@ -238,6 +238,7 @@ export default function OperatorLane() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [evidenceRef, setEvidenceRef] = useState(null);
+  const [cameraClass, setCameraClass] = useState(null);
   const { joinLane, onTransactionCreated, onTransactionUpdated } = useSocket();
 
   const fetchLaneStatus = useCallback(async () => {
@@ -283,6 +284,7 @@ export default function OperatorLane() {
       const txn = await api.lanes.event(laneId, vehicleClass, vehicleNumber, paymentMode, evidenceRef || undefined);
       setCurrentTxn(txn);
       setEvidenceRef(null);
+      setCameraClass(null);
     } catch (err) {
       setError(err.message);
     } finally {
@@ -363,7 +365,9 @@ export default function OperatorLane() {
           <PlateCapture
             onResult={(r) => {
               document.getElementById('vehicleNumber').value = r.plate_number || '';
+              if (r.vehicle_class) document.getElementById('vehicleClass').value = r.vehicle_class;
               setEvidenceRef(r.evidence_ref);
+              setCameraClass(r.vehicle_class || null);
             }}
           />
           <div className="mt-4 flex gap-4">
@@ -372,6 +376,8 @@ export default function OperatorLane() {
                 const vc = document.getElementById('vehicleClass').value;
                 const vn = document.getElementById('vehicleNumber').value || undefined;
                 const pm = document.getElementById('paymentMode').value;
+                if (cameraClass && vc !== cameraClass &&
+                    !window.confirm(`Camera saw ${cameraClass}, but ${vc} is selected. Charge as ${vc}?`)) return;
                 handleEvent(vc, vn, pm);
               }}
               disabled={loading}
