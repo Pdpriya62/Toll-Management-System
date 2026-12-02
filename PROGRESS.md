@@ -40,7 +40,7 @@ Environment note (2026-12-02): this Windows machine has no Docker, no PostgreSQL
 - [ ] Real migrations (node-pg-migrate) instead of startup `CREATE TABLE IF NOT EXISTS`.
 - [x] Rate limit `/api/auth/login`: 10 failed tries per IP+username per 15 min, then 429 (in-memory).
 - [x] `VITE_API_BASE` passed as Docker build arg (`frontend/Dockerfile` `ARG`, compose `build.args`).
-- [ ] Rename `README (2).md` to `README.md`; document real run steps and logins.
+- [x] Rename `README (2).md` to `README.md`; document real run steps, logins and tests.
 
 ### P3 — HLD stretch
 - [ ] Blacklist hit flow in operator UI (alert, barrier stays closed).

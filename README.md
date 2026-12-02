@@ -100,21 +100,45 @@ tollease/
 
 ---
 
-## 6. Getting Started (fill in as you build)
+## 6. Getting Started
+
+Copy the env templates and set `JWT_SECRET` and `DB_PASSWORD` in both:
 
 ```bash
-# 1. Database
-docker run --name tollease-db -e POSTGRES_PASSWORD=devpass -p 5432:5432 -d postgres:16
-
-# 2. Backend
-cd backend && npm install && npm run dev
-
-# 3. Frontend
-cd frontend && npm install && npm run dev
-
-# 4. Device simulator
-cd device-simulator && node simulate.js
+cp .env.example .env                  # used by docker compose
+cp backend/.env.example backend/.env  # used when running the backend locally
 ```
+
+### With Docker (everything)
+
+```bash
+docker compose up --build
+```
+
+Frontend http://localhost:5173, API http://localhost:3001, OCR http://localhost:8001.
+
+### Locally
+
+Needs PostgreSQL 16 running with the credentials from `backend/.env`.
+
+```bash
+cd backend && npm install && npm run dev
+cd frontend && npm install && npm run dev
+cd device-simulator && npm install && node simulate.js
+```
+
+### Dev logins
+
+Seeded on startup: `supervisor` / `admin123`, `operator` / `op123`. Change them before any shared deployment.
+
+### Tests
+
+```bash
+cd backend && npm test               # mocked DB, no Postgres needed
+cd ocr-service && python -m pytest   # plate regex
+```
+
+The schema is created with `CREATE TABLE IF NOT EXISTS`, so column changes do not reach an existing database. Reset with `docker compose down -v`.
 
 ---
 
