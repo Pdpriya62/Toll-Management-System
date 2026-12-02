@@ -30,7 +30,7 @@ Environment note (2026-12-02): this Windows machine has no Docker, no PostgreSQL
 - [ ] Better plate detection: contour localisation hits only 9.5% of plates in `datasets/scenes` (IoU >= 0.5). Use a trained plate detector (e.g. YOLO plate model) if camera scenes matter.
 - [x] Plate crop saved to `EVIDENCE_DIR/<uuid>.jpg` (default `ocr-service/evidence/`, compose mounts `./evidence`), returned as `evidence_ref`. Uploads capped at 10 MB.
 - [x] Simulator camera mode: `PLATE_IMAGES=../datasets/synthetic node simulate.js` picks an image, reads it via `/ocr`, posts the lane event with the plate and `evidence_ref`; blacklist hits stop at EXCEPTION.
-- [ ] Video source: `cv2.VideoCapture` on a file in `datasets/videos/`, sample every N frames.
+- [x] Video source `scripts/video_lane.py <file|camera index>`: samples every N frames, needs 2 identical reads in a row (filters misreads), cooldown per plate, posts lane events with evidence. Tested on a video built from synthetic plates; no real clips downloaded.
 - [x] Browser camera (`getUserMedia`, works with webcam / OBS virtual camera / phone-as-webcam) + upload fallback; nginx `location /ocr/` and Vite dev proxy to the OCR service.
 - [ ] Vehicle class from image (YOLOv8 COCO) mapped to rate classes; flag mismatch vs operator-chosen class.
 - [x] Accuracy script `scripts/ocr_accuracy.py`: on 60 distinct plates, exact match 13.3% before tuning, 31.7% after; character accuracy 66.4%. `--scenes` measures localisation (9.5%). Tesseract is the ceiling; a trained OCR model (EasyOCR/PaddleOCR) is the next step if accuracy matters.

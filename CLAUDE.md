@@ -9,8 +9,9 @@ Scaled-down build of the Enterprise TMS HLD (`../Enterprise_TMS_High_Level_Desig
   - Audit writes: `src/services/audit.js` (`entity_type`, `entity_id`).
   - Auth: `src/middleware/auth.js` (`authMiddleware`, `roleMiddleware`).
 - `frontend/` — React + Vite + Tailwind + Recharts. API client `src/services/api.js`.
-- `device-simulator/simulate.js` — fires mock lane events at the API.
-- `ocr-service/main.py` — FastAPI + Tesseract plate OCR on port 8001 (not wired to anything yet).
+- `device-simulator/simulate.js` — fires mock lane events at the API; `PLATE_IMAGES=<dir>` reads plates through OCR instead.
+- `ocr-service/main.py` — FastAPI + OpenCV + Tesseract plate OCR on port 8001; saves crops to `evidence/`. Used by the operator console (`/ocr/` proxy), the simulator and `scripts/video_lane.py`.
+- `scripts/` — `synth_plates.py` (fake plates), `ocr_accuracy.py`, `video_lane.py`, `e2e_ui.py` (Playwright walkthrough).
 - `docker-compose.yml` — postgres, backend (3001), frontend/nginx (5173), ocr-service (8001).
 
 ## Run
