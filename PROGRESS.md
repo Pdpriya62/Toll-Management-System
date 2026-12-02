@@ -15,7 +15,7 @@ Environment note (2026-12-02): this Windows machine has no Docker, no PostgreSQL
 ### P1 — half-built features
 - [ ] Shift open/close endpoints (`POST /shifts/open`, `/shifts/:id/close`) with declared-vs-system cash; set `transactions.shift_id`.
 - [ ] Wire OCR into the operator console (upload/capture, auto-fill `vehicle_number`).
-- [ ] Fix OCR regex: `INDIAN_PLATE_PATTERN` is anchored `^…$`, so OCR noise breaks matches.
+- [x] Fix OCR regex: `INDIAN_PLATE_PATTERN` unanchored so plates inside OCR noise still match. Tests: `cd ocr-service && python -m pytest`.
 - [ ] Immutable audit log (trigger or `REVOKE UPDATE, DELETE`).
 - [ ] Input validation (zod / express-validator) on lane, rate, vehicle routes.
 - [ ] Plaza and lane CRUD.

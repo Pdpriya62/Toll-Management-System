@@ -16,7 +16,8 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-INDIAN_PLATE_PATTERN = re.compile(r'^[A-Z]{2}[0-9]{1,2}[A-Z]{1,2}[0-9]{4}$')
+# Unanchored: OCR often adds stray characters around the plate.
+INDIAN_PLATE_PATTERN = re.compile(r'[A-Z]{2}[0-9]{1,2}[A-Z]{1,2}[0-9]{4}')
 
 def clean_plate_text(text: str) -> str:
     cleaned = re.sub(r'[^A-Z0-9]', '', text.upper())
