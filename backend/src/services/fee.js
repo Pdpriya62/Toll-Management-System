@@ -29,16 +29,16 @@ export async function calculateFee(laneId, vehicleClass) {
   return parseFloat(result.rows[0].fee);
 }
 
-export async function processTransaction({ laneId, vehicleClass, vehicleNumber, fee, paymentMode, evidenceRef, operatorId }) {
+export async function processTransaction({ laneId, vehicleClass, vehicleNumber, fee, paymentMode, evidenceRef, operatorId, status = 'INITIATED', exceptionReason = null }) {
   const client = await getClient();
   try {
     await client.query('BEGIN');
 
     const result = await client.query(
-      `INSERT INTO transactions (plaza_id, lane_id, vehicle_class, vehicle_number, fee, payment_mode, evidence_ref, operator_id, shift_id, status)
-       VALUES ((SELECT plaza_id FROM lanes WHERE id = $1), $1, $2, $3, $4, $5, $6, $7, (SELECT id FROM shifts WHERE operator_id = $7 AND status = 'open'), 'INITIATED')
+      `INSERT INTO transactions (plaza_id, lane_id, vehicle_class, vehicle_number, fee, payment_mode, evidence_ref, operator_id, shift_id, status, exception_reason)
+       VALUES ((SELECT plaza_id FROM lanes WHERE id = $1), $1, $2, $3, $4, $5, $6, $7, (SELECT id FROM shifts WHERE operator_id = $7 AND status = 'open'), $8, $9)
        RETURNING *`,
-      [laneId, vehicleClass, vehicleNumber, fee, paymentMode, evidenceRef, operatorId]
+      [laneId, vehicleClass, vehicleNumber, fee, paymentMode, evidenceRef, operatorId, status, exceptionReason]
     );
 
     const transaction = result.rows[0];
@@ -55,7 +55,7 @@ export async function processTransaction({ laneId, vehicleClass, vehicleNumber, 
   }
 }
 
-export async function transitionTransaction(transactionId, newStatus, userId, evidenceRef = null) {
+export async function transitionTransaction(transactionId, newStatus, userId, evidenceRef = null, role = null) {
   const client = await getClient();
   try {
     await client.query('BEGIN');
@@ -70,6 +70,9 @@ export async function transitionTransaction(transactionId, newStatus, userId, ev
 
     if (!allowed.includes(newStatus)) {
       throw new Error(`Invalid transition from ${txn.status} to ${newStatus}`);
+    }
+    if (txn.status === 'EXCEPTION' && role !== 'supervisor') {
+      throw new Error('Only a supervisor can resolve an exception');
     }
 
     const updates = { status: newStatus };
@@ -148,8 +151,8 @@ export async function getTransactions(filters = {}) {
   return result.rows;
 }
 
-export async function getDailySummary(laneId, date = new Date()) {
-  const dateStr = date.toISOString().split('T')[0];
+// date: YYYY-MM-DD in the business timezone. VOIDED transactions are left out.
+export async function getDailySummary(laneId, dateStr) {
   const result = await query(
     `SELECT
        COUNT(*) as total_transactions,
@@ -162,7 +165,7 @@ export async function getDailySummary(laneId, date = new Date()) {
        COALESCE(SUM(fee) FILTER (WHERE payment_mode = 'FASTAG'), 0) as fastag_revenue,
        COUNT(*) FILTER (WHERE status = 'EXCEPTION') as exceptions
      FROM transactions
-     WHERE lane_id = $1 AND DATE(initiated_at) = $2`,
+     WHERE lane_id = $1 AND DATE(initiated_at) = $2 AND status <> 'VOIDED'`,
     [laneId, dateStr]
   );
 

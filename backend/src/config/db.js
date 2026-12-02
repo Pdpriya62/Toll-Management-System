@@ -1,5 +1,6 @@
 import pg from 'pg';
 import dotenv from 'dotenv';
+import { TZ } from './time.js';
 
 dotenv.config();
 
@@ -14,6 +15,8 @@ export const pool = new Pool({
   max: 20,
   idleTimeoutMillis: 30000,
   connectionTimeoutMillis: 2000,
+  // NOW() and CURRENT_DATE follow the business timezone, not the server's.
+  options: `-c timezone=${TZ}`,
 });
 
 export async function query(text, params) {

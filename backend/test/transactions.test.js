@@ -84,11 +84,14 @@ test('terminal states cannot change', async () => {
   }
 });
 
-test('EXCEPTION can be settled or voided', async () => {
+test('only a supervisor can settle or void an EXCEPTION', async () => {
   txn = { id: 7, lane_id: 1, status: 'EXCEPTION' };
-  assert.equal((await transition('SETTLED')).status, 200);
+  const res = await transition('SETTLED');
+  assert.equal(res.status, 400);
+  assert.match((await res.json()).error, /supervisor/);
+  assert.equal((await transition('SETTLED', users[1])).status, 200);
   txn = { id: 7, lane_id: 1, status: 'EXCEPTION' };
-  assert.equal((await transition('VOIDED')).status, 200);
+  assert.equal((await transition('VOIDED', users[1])).status, 200);
 });
 
 test('transition needs a token and a status', async () => {

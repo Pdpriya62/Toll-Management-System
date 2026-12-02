@@ -76,6 +76,8 @@ export async function initSchema() {
       updated_at TIMESTAMP DEFAULT NOW()
     );
 
+    ALTER TABLE transactions ADD COLUMN IF NOT EXISTS exception_reason TEXT;
+
     CREATE TABLE IF NOT EXISTS audit_log (
       id BIGSERIAL PRIMARY KEY,
       entity_type VARCHAR(50) NOT NULL,

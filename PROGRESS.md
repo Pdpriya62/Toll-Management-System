@@ -37,8 +37,8 @@ Environment note (2026-12-02): this Windows machine has no Docker, no PostgreSQL
 - [ ] Seed 2–3 dataset plates into blacklist/exempt for demo.
 
 ### P2 — quality
-- [ ] Reports and lane summary count `VOIDED` transactions in revenue (smoke run: 370 with a voided 50). Decide the rule, then filter.
-- [ ] Report dates use `toISOString()` (UTC) but `DATE(initiated_at)` uses DB time; near midnight IST rows land on the wrong day.
+- [x] `VOIDED` transactions excluded from daily report, lane summary and lane daily summary (counts and revenue). CSV export still lists them with their status.
+- [x] Business day is `APP_TZ` (default `Asia/Kolkata`, `config/time.js`): DB session timezone set on the pool, report defaults use `today()`, frontend uses the browser's local date. Rows written before this change were stored in the DB server's timezone (UTC in Docker) and read 5h30 early.
 - [x] Tests: `TRANSITIONS`, `calculateFee`, role guards (operator gets 403 on `POST /api/rates`). In `backend/test/transactions.test.js`.
 - [x] GitHub Actions CI (`.github/workflows/ci.yml`): backend `npm test`, frontend `npm run build`, OCR `pytest`. No linter configured yet. Not run on GitHub yet (nothing pushed).
 - [ ] Real migrations (node-pg-migrate) instead of startup `CREATE TABLE IF NOT EXISTS`.
@@ -47,7 +47,7 @@ Environment note (2026-12-02): this Windows machine has no Docker, no PostgreSQL
 - [x] Rename `README (2).md` to `README.md`; document real run steps, logins and tests.
 
 ### P3 — HLD stretch
-- [ ] Blacklist hit flow in operator UI (alert, barrier stays closed).
+- [x] Blacklist and exempt enforced on `POST /api/lanes/event`: blacklisted plate is created as `EXCEPTION` with `exception_reason` (operator sees alert; only a supervisor can settle or void an `EXCEPTION`); listed exempt plate becomes `EXEMPT` with fee 0; `EXEMPT` refused for unlisted plates. Operator card gets a "Next vehicle" button (the form never came back before) and a `React.Fragment` crash fix.
 - [ ] Offline queue and replay on DB reconnect.
 - [ ] Monthly pass; return journey detection.
 - [ ] Device health page (simulator heartbeats).
@@ -57,3 +57,4 @@ Environment note (2026-12-02): this Windows machine has no Docker, no PostgreSQL
 - 2026-12-02: Created PROGRESS.md from the CLAUDE.md TODO. Started on P1/P2 items that can be tested without a database.
 - 2026-12-02: Done: OCR regex, transition route move, state-machine/role tests, login rate limit, VITE build arg, README, shift endpoints. 19 backend + 3 OCR tests pass. Nothing run against real Postgres (none installed).
 - 2026-12-02 (cont.): Added PGlite real-SQL smoke test. Fixed: ambiguous columns in lane transactions (500), missing `plaza_id` on transactions (empty reports), frontend build broken by a JSX error in `SupervisorReports.jsx`, rates 404 without rollback. Done: audit log trigger, input validation, exceptions list. 23 backend tests pass; frontend `vite build` passes.
+- 2026-12-02 (cont. 2): Decisions from the owner: blacklist hit = EXCEPTION, EXEMPT only for listed plates at fee 0, VOIDED excluded from revenue, business day in Asia/Kolkata. Implemented with tests (24 pass). Also added shift UI, CI workflow. Frontend changes build but have not been clicked through in a browser.

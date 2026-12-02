@@ -24,7 +24,7 @@ router.patch('/:id/transition', authMiddleware, roleMiddleware('operator', 'supe
     const { id } = req.params;
     const { status, evidenceRef } = req.body;
 
-    const transaction = await transitionTransaction(id, status, req.user.id, evidenceRef);
+    const transaction = await transitionTransaction(id, status, req.user.id, evidenceRef, req.user.role);
     emitLaneEvent(transaction.lane_id, 'transaction_updated', transaction);
     res.json(transaction);
   } catch (err) {

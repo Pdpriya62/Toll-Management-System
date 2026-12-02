@@ -1,16 +1,17 @@
 import { Router } from 'express';
 import { query } from '../config/db.js';
 import { authMiddleware, roleMiddleware } from '../middleware/auth.js';
+import { validate, rules } from '../middleware/validate.js';
+import { today } from '../config/time.js';
 
 const router = Router();
 
-router.get('/daily', authMiddleware, roleMiddleware('supervisor'), async (req, res) => {
+router.get('/daily', authMiddleware, roleMiddleware('supervisor'), validate({ plazaId: [rules.id, false], date: [rules.date, false] }, 'query'), async (req, res) => {
   try {
     const { plazaId, date } = req.query;
-    const targetDate = date ? new Date(date) : new Date();
-    const dateStr = targetDate.toISOString().split('T')[0];
+    const dateStr = date || today();
 
-    let where = 'WHERE DATE(t.initiated_at) = $1';
+    let where = "WHERE DATE(t.initiated_at) = $1 AND t.status <> 'VOIDED'";
     const params = [dateStr];
     if (plazaId) {
       where += ' AND t.plaza_id = $2';
@@ -45,13 +46,12 @@ router.get('/daily', authMiddleware, roleMiddleware('supervisor'), async (req, r
   }
 });
 
-router.get('/lane-summary', authMiddleware, roleMiddleware('supervisor'), async (req, res) => {
+router.get('/lane-summary', authMiddleware, roleMiddleware('supervisor'), validate({ plazaId: [rules.id, false], laneId: [rules.id, false], date: [rules.date, false] }, 'query'), async (req, res) => {
   try {
     const { plazaId, date, laneId } = req.query;
-    const targetDate = date ? new Date(date) : new Date();
-    const dateStr = targetDate.toISOString().split('T')[0];
+    const dateStr = date || today();
 
-    let where = 'WHERE DATE(t.initiated_at) = $1';
+    let where = "WHERE DATE(t.initiated_at) = $1 AND t.status <> 'VOIDED'";
     const params = [dateStr];
     if (laneId) {
       where += ' AND t.lane_id = $2';
@@ -91,10 +91,9 @@ router.get('/lane-summary', authMiddleware, roleMiddleware('supervisor'), async 
   }
 });
 
-router.get('/shift', authMiddleware, roleMiddleware('supervisor'), async (req, res) => {
+router.get('/shift', authMiddleware, roleMiddleware('supervisor'), validate({ shiftId: [rules.id, true] }, 'query'), async (req, res) => {
   try {
     const { shiftId } = req.query;
-    if (!shiftId) return res.status(400).json({ error: 'shiftId required' });
 
     const shift = await query(
       `SELECT s.*, u.username AS operator_name, l.lane_number, p.code AS plaza_code
@@ -135,10 +134,9 @@ router.get('/shift', authMiddleware, roleMiddleware('supervisor'), async (req, r
   }
 });
 
-router.get('/export/csv', authMiddleware, roleMiddleware('supervisor'), async (req, res) => {
+router.get('/export/csv', authMiddleware, roleMiddleware('supervisor'), validate({ plazaId: [rules.id, false], fromDate: [rules.date, true], toDate: [rules.date, true] }, 'query'), async (req, res) => {
   try {
     const { plazaId, fromDate, toDate } = req.query;
-    if (!fromDate || !toDate) return res.status(400).json({ error: 'fromDate and toDate required' });
 
     let where = 'WHERE DATE(t.initiated_at) BETWEEN $1 AND $2';
     const params = [fromDate, toDate];

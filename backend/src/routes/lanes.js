@@ -4,8 +4,17 @@ import { authMiddleware, roleMiddleware } from '../middleware/auth.js';
 import { validate, rules } from '../middleware/validate.js';
 import { calculateFee, processTransaction, getTransactions, getDailySummary } from '../services/fee.js';
 import { emitLaneEvent } from '../sockets/lane.js';
+import { today } from '../config/time.js';
 
 const router = Router();
+
+async function lookupVehicle(vehicleNumber) {
+  const [blacklist, exempt] = await Promise.all([
+    query('SELECT * FROM blacklist WHERE vehicle_number = $1 AND active = true', [vehicleNumber]),
+    query('SELECT * FROM exempt_vehicles WHERE vehicle_number = $1 AND active = true', [vehicleNumber]),
+  ]);
+  return { blacklist: blacklist.rows[0], exempt: exempt.rows[0] };
+}
 
 router.post('/event', authMiddleware, roleMiddleware('operator'), validate({
   laneId: [rules.id, true],
@@ -15,18 +24,37 @@ router.post('/event', authMiddleware, roleMiddleware('operator'), validate({
   evidenceRef: [rules.text(100), false],
 }), async (req, res) => {
   try {
-    const { laneId, vehicleClass, vehicleNumber, paymentMode, evidenceRef } = req.body;
+    const { laneId, vehicleClass, vehicleNumber, evidenceRef } = req.body;
     const operatorId = req.user.id;
+    let paymentMode = req.body.paymentMode || 'CASH';
+    let fee = await calculateFee(laneId, vehicleClass);
+    let status = 'INITIATED';
+    let exceptionReason = null;
 
-    const fee = await calculateFee(laneId, vehicleClass);
+    // Listed exempt vehicles pass free; EXEMPT is refused for anyone else.
+    // A blacklisted vehicle is recorded straight into EXCEPTION for a supervisor to resolve.
+    const { blacklist, exempt } = vehicleNumber ? await lookupVehicle(vehicleNumber) : {};
+    if (exempt) {
+      paymentMode = 'EXEMPT';
+      fee = 0;
+    } else if (paymentMode === 'EXEMPT') {
+      return res.status(400).json({ error: 'Only vehicles on the exempt list can pass as EXEMPT' });
+    }
+    if (blacklist) {
+      status = 'EXCEPTION';
+      exceptionReason = `Blacklisted: ${blacklist.reason || 'no reason given'}`;
+    }
+
     const transaction = await processTransaction({
       laneId,
       vehicleClass,
       vehicleNumber,
       fee,
-      paymentMode: paymentMode || 'CASH',
+      paymentMode,
       evidenceRef,
       operatorId,
+      status,
+      exceptionReason,
     });
 
     emitLaneEvent(laneId, 'transaction_created', transaction);
@@ -80,8 +108,7 @@ router.get('/:laneId/transactions', authMiddleware, validate({ laneId: [rules.id
 router.get('/:laneId/summary', authMiddleware, validate({ laneId: [rules.id, true] }, 'params'), validate({ date: [rules.date, false] }, 'query'), async (req, res) => {
   try {
     const { laneId } = req.params;
-    const date = req.query.date ? new Date(req.query.date) : new Date();
-    const summary = await getDailySummary(laneId, date);
+    const summary = await getDailySummary(laneId, req.query.date || today());
     res.json(summary);
   } catch (err) {
     console.error('Summary error:', err);
@@ -93,15 +120,13 @@ router.get('/check/vehicle', authMiddleware, roleMiddleware('operator'), validat
   try {
     const { vehicleNumber } = req.query;
 
-    const blacklist = await query('SELECT * FROM blacklist WHERE vehicle_number = $1 AND active = true', [vehicleNumber]);
-    const exempt = await query('SELECT * FROM exempt_vehicles WHERE vehicle_number = $1 AND active = true', [vehicleNumber]);
-
+    const { blacklist, exempt } = await lookupVehicle(vehicleNumber);
     res.json({
       vehicleNumber,
-      blacklisted: blacklist.rows.length > 0,
-      blacklistReason: blacklist.rows[0]?.reason,
-      exempt: exempt.rows.length > 0,
-      exemptReason: exempt.rows[0]?.reason,
+      blacklisted: Boolean(blacklist),
+      blacklistReason: blacklist?.reason,
+      exempt: Boolean(exempt),
+      exemptReason: exempt?.reason,
     });
   } catch (err) {
     console.error('Vehicle check error:', err);
