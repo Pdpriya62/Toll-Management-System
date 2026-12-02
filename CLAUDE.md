@@ -5,7 +5,9 @@ Scaled-down build of the Enterprise TMS HLD (`../Enterprise_TMS_High_Level_Desig
 ## Layout
 - `backend/` — Express + PostgreSQL + Socket.io (ES modules). Entry `src/index.js`.
   - Schema: `backend/migrations/NNN_name.sql`, applied in order on startup by `initSchema` in `src/models/schema.js` (recorded in `schema_migrations`). Never edit an applied migration; add a new file. Seed data: `seedData` in the same file.
-  - Transaction state machine and fee lookup: `src/services/fee.js` (`TRANSITIONS`).
+  - Transaction state machine and fee lookup: `src/services/fee.js` (`TRANSITIONS`). Lane rules (blacklist, exempt, pass, return journey, FASTag): `src/services/laneEvent.js`. Offline queue/replay: `src/services/offlineQueue.js`.
+  - Routes: auth, lanes, transactions, shifts, plazas, rates, reports, vehicles, fastag, passes, devices (`src/routes/`).
+  - Tests: `npm test`; `test/smoke.test.js` runs real SQL on PGlite (in-process Postgres), no DB needed.
   - Audit writes: `src/services/audit.js` (`entity_type`, `entity_id`).
   - Auth: `src/middleware/auth.js` (`authMiddleware`, `roleMiddleware`).
 - `frontend/` — React + Vite + Tailwind + Recharts. API client `src/services/api.js`.

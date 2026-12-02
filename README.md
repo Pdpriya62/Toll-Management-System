@@ -127,6 +127,23 @@ cd frontend && npm install && npm run dev
 cd device-simulator && npm install && node simulate.js
 ```
 
+### Locally on Windows without Docker
+
+Tested with scoop: `scoop install postgresql tesseract`, plus English OCR data
+(`eng.traineddata` from `tesseract-ocr/tessdata_fast` into `~/scoop/apps/tesseract/current/tessdata`).
+Start Postgres with `pg_ctl -D ~/scoop/persist/postgresql/data start`, create the `tollease` database,
+set the `postgres` password to `DB_PASSWORD`, and switch `pg_hba.conf` from `trust` to `scram-sha-256`.
+
+```bash
+cd ocr-service && pip install -r requirements.txt && python main.py   # :8001
+# optional vehicle class: pip install -r requirements-vehicle.txt
+cd device-simulator && PLATE_IMAGES=../datasets/synthetic node simulate.js   # plates read by OCR
+python scripts/synth_plates.py          # fake plates for demos and tests
+python scripts/e2e_ui.py <screenshot-dir>   # Playwright walkthrough of the running app
+```
+
+Set `SEED_DEMO=true` in `backend/.env` to add a demo blacklisted and an exempt plate.
+
 ### Dev logins
 
 Seeded on startup: `supervisor` / `admin123`, `operator` / `op123`. Change them before any shared deployment.
