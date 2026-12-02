@@ -1,11 +1,12 @@
 import { Router } from 'express';
 import { query, getClient } from '../config/db.js';
 import { authMiddleware, roleMiddleware } from '../middleware/auth.js';
+import { validate, rules } from '../middleware/validate.js';
 import { logAudit } from '../services/audit.js';
 
 const router = Router();
 
-router.get('/', authMiddleware, async (req, res) => {
+router.get('/', authMiddleware, validate({ plazaId: [rules.id, false] }, 'query'), async (req, res) => {
   try {
     const { plazaId } = req.query;
     const where = plazaId ? 'WHERE plaza_id = $1' : '';
@@ -21,13 +22,15 @@ router.get('/', authMiddleware, async (req, res) => {
   }
 });
 
-router.post('/', authMiddleware, roleMiddleware('supervisor'), async (req, res) => {
+router.post('/', authMiddleware, roleMiddleware('supervisor'), validate({
+  plazaId: [rules.id, true],
+  vehicleClass: [rules.vehicleClass, true],
+  fee: [rules.fee, true],
+  effectiveFrom: [rules.date, false],
+  effectiveTo: [rules.date, false],
+}), async (req, res) => {
   try {
     const { plazaId, vehicleClass, fee, effectiveFrom, effectiveTo } = req.body;
-    if (!plazaId || !vehicleClass || !fee) {
-      return res.status(400).json({ error: 'plazaId, vehicleClass, and fee required' });
-    }
-
     const client = await getClient();
     try {
       await client.query('BEGIN');
@@ -54,7 +57,7 @@ router.post('/', authMiddleware, roleMiddleware('supervisor'), async (req, res) 
   }
 });
 
-router.patch('/:id', authMiddleware, roleMiddleware('supervisor'), async (req, res) => {
+router.patch('/:id', authMiddleware, roleMiddleware('supervisor'), validate({ id: [rules.id, true] }, 'params'), validate({ fee: [rules.fee, false], effectiveTo: [rules.date, false] }), async (req, res) => {
   try {
     const { id } = req.params;
     const { fee, effectiveTo } = req.body;
@@ -63,7 +66,10 @@ router.patch('/:id', authMiddleware, roleMiddleware('supervisor'), async (req, r
     try {
       await client.query('BEGIN');
       const old = await client.query('SELECT * FROM rate_cards WHERE id = $1', [id]);
-      if (!old.rows[0]) return res.status(404).json({ error: 'Rate not found' });
+      if (!old.rows[0]) {
+        await client.query('ROLLBACK');
+        return res.status(404).json({ error: 'Rate not found' });
+      }
 
       const result = await client.query(
         `UPDATE rate_cards SET fee = COALESCE($1, fee), effective_to = COALESCE($2, effective_to) WHERE id = $3 RETURNING *`,
@@ -84,14 +90,17 @@ router.patch('/:id', authMiddleware, roleMiddleware('supervisor'), async (req, r
   }
 });
 
-router.delete('/:id', authMiddleware, roleMiddleware('supervisor'), async (req, res) => {
+router.delete('/:id', authMiddleware, roleMiddleware('supervisor'), validate({ id: [rules.id, true] }, 'params'), async (req, res) => {
   try {
     const { id } = req.params;
     const client = await getClient();
     try {
       await client.query('BEGIN');
       const old = await client.query('SELECT * FROM rate_cards WHERE id = $1', [id]);
-      if (!old.rows[0]) return res.status(404).json({ error: 'Rate not found' });
+      if (!old.rows[0]) {
+        await client.query('ROLLBACK');
+        return res.status(404).json({ error: 'Rate not found' });
+      }
 
       await client.query('DELETE FROM rate_cards WHERE id = $1', [id]);
       await logAudit(client, 'rate_cards', id, 'DELETE', old.rows[0], null, req.user.id);

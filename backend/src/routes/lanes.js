@@ -1,19 +1,22 @@
 import { Router } from 'express';
 import { query, getClient } from '../config/db.js';
 import { authMiddleware, roleMiddleware } from '../middleware/auth.js';
+import { validate, rules } from '../middleware/validate.js';
 import { calculateFee, processTransaction, getTransactions, getDailySummary } from '../services/fee.js';
 import { emitLaneEvent } from '../sockets/lane.js';
 
 const router = Router();
 
-router.post('/event', authMiddleware, roleMiddleware('operator'), async (req, res) => {
+router.post('/event', authMiddleware, roleMiddleware('operator'), validate({
+  laneId: [rules.id, true],
+  vehicleClass: [rules.vehicleClass, true],
+  vehicleNumber: [rules.plate, false],
+  paymentMode: [rules.paymentMode, false],
+  evidenceRef: [rules.text(100), false],
+}), async (req, res) => {
   try {
     const { laneId, vehicleClass, vehicleNumber, paymentMode, evidenceRef } = req.body;
     const operatorId = req.user.id;
-
-    if (!laneId || !vehicleClass) {
-      return res.status(400).json({ error: 'laneId and vehicleClass required' });
-    }
 
     const fee = await calculateFee(laneId, vehicleClass);
     const transaction = await processTransaction({
@@ -29,12 +32,13 @@ router.post('/event', authMiddleware, roleMiddleware('operator'), async (req, re
     emitLaneEvent(laneId, 'transaction_created', transaction);
     res.status(201).json(transaction);
   } catch (err) {
+    if (err.message?.startsWith('No rate card')) return res.status(400).json({ error: err.message });
     console.error('Lane event error:', err);
-    res.status(500).json({ error: err.message || 'Failed to process lane event' });
+    res.status(500).json({ error: 'Failed to process lane event' });
   }
 });
 
-router.get('/:laneId/status', authMiddleware, async (req, res) => {
+router.get('/:laneId/status', authMiddleware, validate({ laneId: [rules.id, true] }, 'params'), async (req, res) => {
   try {
     const { laneId } = req.params;
     const lane = await query(
@@ -55,7 +59,7 @@ router.get('/:laneId/status', authMiddleware, async (req, res) => {
   }
 });
 
-router.get('/:laneId/transactions', authMiddleware, async (req, res) => {
+router.get('/:laneId/transactions', authMiddleware, validate({ laneId: [rules.id, true] }, 'params'), validate({ status: [rules.status, false], fromDate: [rules.date, false], toDate: [rules.date, false] }, 'query'), async (req, res) => {
   try {
     const { laneId } = req.params;
     const transactions = await getTransactions({
@@ -73,7 +77,7 @@ router.get('/:laneId/transactions', authMiddleware, async (req, res) => {
   }
 });
 
-router.get('/:laneId/summary', authMiddleware, async (req, res) => {
+router.get('/:laneId/summary', authMiddleware, validate({ laneId: [rules.id, true] }, 'params'), validate({ date: [rules.date, false] }, 'query'), async (req, res) => {
   try {
     const { laneId } = req.params;
     const date = req.query.date ? new Date(req.query.date) : new Date();
@@ -85,10 +89,9 @@ router.get('/:laneId/summary', authMiddleware, async (req, res) => {
   }
 });
 
-router.get('/check/vehicle', authMiddleware, roleMiddleware('operator'), async (req, res) => {
+router.get('/check/vehicle', authMiddleware, roleMiddleware('operator'), validate({ vehicleNumber: [rules.plate, true] }, 'query'), async (req, res) => {
   try {
     const { vehicleNumber } = req.query;
-    if (!vehicleNumber) return res.status(400).json({ error: 'vehicleNumber required' });
 
     const blacklist = await query('SELECT * FROM blacklist WHERE vehicle_number = $1 AND active = true', [vehicleNumber]);
     const exempt = await query('SELECT * FROM exempt_vehicles WHERE vehicle_number = $1 AND active = true', [vehicleNumber]);
@@ -106,7 +109,7 @@ router.get('/check/vehicle', authMiddleware, roleMiddleware('operator'), async (
   }
 });
 
-router.get('/audit/:entityType/:entityId', authMiddleware, roleMiddleware('supervisor'), async (req, res) => {
+router.get('/audit/:entityType/:entityId', authMiddleware, roleMiddleware('supervisor'), validate({ entityType: [rules.text(50), true], entityId: [rules.id, true] }, 'params'), async (req, res) => {
   try {
     const { entityType, entityId } = req.params;
     const result = await query(

@@ -1,13 +1,13 @@
 import { Router } from 'express';
 import { query, getClient } from '../config/db.js';
 import { authMiddleware, roleMiddleware } from '../middleware/auth.js';
+import { validate, rules } from '../middleware/validate.js';
 import { logAudit } from '../services/audit.js';
 
 const router = Router();
 
-router.post('/open', authMiddleware, roleMiddleware('operator'), async (req, res) => {
+router.post('/open', authMiddleware, roleMiddleware('operator'), validate({ laneId: [rules.id, true] }), async (req, res) => {
   const { laneId } = req.body;
-  if (!laneId) return res.status(400).json({ error: 'laneId required' });
 
   const client = await getClient();
   try {
@@ -41,7 +41,7 @@ router.get('/current', authMiddleware, roleMiddleware('operator'), async (req, r
   }
 });
 
-router.post('/:id/close', authMiddleware, roleMiddleware('operator', 'supervisor'), async (req, res) => {
+router.post('/:id/close', authMiddleware, roleMiddleware('operator', 'supervisor'), validate({ id: [rules.id, true] }, 'params'), async (req, res) => {
   const declaredCash = Number(req.body.declaredCash);
   const declaredQr = Number(req.body.declaredQr ?? 0);
   if (!Number.isFinite(declaredCash) || declaredCash < 0 || !Number.isFinite(declaredQr) || declaredQr < 0) {

@@ -72,6 +72,34 @@ test('shift, lane events, transitions, close and reports on real SQL', async () 
   const tx = await call('GET', '/lanes/1/transactions', null, sup); assert.equal(tx.status, 200); assert.equal(tx.body.length, 4);
 });
 
+test('bad input gets 400, plates are normalized', async () => {
+  const op = await login('operator', 'op123'), sup = await login('supervisor', 'admin123');
+  const ev = (body) => call('POST', '/lanes/event', { laneId: 1, vehicleClass: 'CAR', ...body }, op);
+  assert.equal((await ev({ laneId: 'abc' })).status, 400);
+  assert.equal((await ev({ paymentMode: 'BITCOIN' })).status, 400);
+  assert.equal((await ev({ vehicleClass: 'SPACESHIP' })).status, 400);
+  assert.equal((await ev({ vehicleNumber: 'X'.repeat(30) })).status, 400);
+  assert.equal((await ev({ evidenceRef: 'e'.repeat(101) })).status, 400);
+  assert.equal((await call('GET', '/lanes/x/status', null, op)).status, 400);
+  assert.equal((await call('GET', '/lanes/1/transactions?fromDate=nope', null, op)).status, 400);
+  assert.equal((await call('PATCH', '/transactions/1/transition', { status: 'DONE' }, op)).status, 400);
+  assert.equal((await call('POST', '/rates', { plazaId: 1, vehicleClass: 'CAR', fee: -5 }, sup)).status, 400);
+  assert.equal((await call('POST', '/rates', { plazaId: 1, vehicleClass: 'CAR', fee: 60, effectiveFrom: 'soon' }, sup)).status, 400);
+
+  // 404 inside a rate transaction must roll back; the next writes still work.
+  assert.equal((await call('PATCH', '/rates/9999', { fee: 10 }, sup)).status, 404);
+  assert.equal((await call('DELETE', '/rates/9999', null, sup)).status, 404);
+
+  assert.equal((await call('POST', '/vehicles/blacklist', { vehicleNumber: 'dl-01 ca 9999', reason: 'test' }, sup)).status, 201);
+  const check = await call('GET', '/lanes/check/vehicle?vehicleNumber=DL01CA9999', null, op);
+  assert.equal(check.body.blacklisted, true);
+  const spaced = await call('GET', '/lanes/check/vehicle?vehicleNumber=' + encodeURIComponent('dl 01 ca 9999'), null, op);
+  assert.equal(spaced.body.blacklisted, true);
+  const t = await ev({ vehicleNumber: 'mh 12 ab 1234' });
+  assert.equal(t.status, 201);
+  assert.equal(t.body.vehicle_number, 'MH12AB1234');
+});
+
 test('audit_log rejects UPDATE, DELETE and TRUNCATE', async () => {
   const before = (await query('SELECT COUNT(*)::int AS n FROM audit_log')).rows[0].n;
   assert.ok(before > 0);

@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { query } from '../config/db.js';
 import { authMiddleware, roleMiddleware } from '../middleware/auth.js';
+import { validate, rules } from '../middleware/validate.js';
 
 const router = Router();
 
@@ -11,10 +12,9 @@ router.get('/blacklist', authMiddleware, roleMiddleware('supervisor'), async (re
   } catch (err) { res.status(500).json({ error: 'Failed to fetch blacklist' }); }
 });
 
-router.post('/blacklist', authMiddleware, roleMiddleware('supervisor'), async (req, res) => {
+router.post('/blacklist', authMiddleware, roleMiddleware('supervisor'), validate({ vehicleNumber: [rules.plate, true], reason: [rules.text(500), false] }), async (req, res) => {
   try {
     const { vehicleNumber, reason } = req.body;
-    if (!vehicleNumber) return res.status(400).json({ error: 'vehicleNumber required' });
     const result = await query(
       'INSERT INTO blacklist (vehicle_number, reason) VALUES ($1, $2) RETURNING *',
       [vehicleNumber.toUpperCase(), reason]
@@ -26,7 +26,7 @@ router.post('/blacklist', authMiddleware, roleMiddleware('supervisor'), async (r
   }
 });
 
-router.delete('/blacklist/:vehicleNumber', authMiddleware, roleMiddleware('supervisor'), async (req, res) => {
+router.delete('/blacklist/:vehicleNumber', authMiddleware, roleMiddleware('supervisor'), validate({ vehicleNumber: [rules.plate, true] }, 'params'), async (req, res) => {
   try {
     const { vehicleNumber } = req.params;
     await query('DELETE FROM blacklist WHERE vehicle_number = $1', [vehicleNumber.toUpperCase()]);
@@ -41,10 +41,9 @@ router.get('/exempt', authMiddleware, roleMiddleware('supervisor'), async (req, 
   } catch (err) { res.status(500).json({ error: 'Failed to fetch exempt list' }); }
 });
 
-router.post('/exempt', authMiddleware, roleMiddleware('supervisor'), async (req, res) => {
+router.post('/exempt', authMiddleware, roleMiddleware('supervisor'), validate({ vehicleNumber: [rules.plate, true], reason: [rules.text(500), false] }), async (req, res) => {
   try {
     const { vehicleNumber, reason } = req.body;
-    if (!vehicleNumber) return res.status(400).json({ error: 'vehicleNumber required' });
     const result = await query(
       'INSERT INTO exempt_vehicles (vehicle_number, reason) VALUES ($1, $2) RETURNING *',
       [vehicleNumber.toUpperCase(), reason]
@@ -56,7 +55,7 @@ router.post('/exempt', authMiddleware, roleMiddleware('supervisor'), async (req,
   }
 });
 
-router.delete('/exempt/:vehicleNumber', authMiddleware, roleMiddleware('supervisor'), async (req, res) => {
+router.delete('/exempt/:vehicleNumber', authMiddleware, roleMiddleware('supervisor'), validate({ vehicleNumber: [rules.plate, true] }, 'params'), async (req, res) => {
   try {
     const { vehicleNumber } = req.params;
     await query('DELETE FROM exempt_vehicles WHERE vehicle_number = $1', [vehicleNumber.toUpperCase()]);

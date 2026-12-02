@@ -19,7 +19,7 @@ Environment note (2026-12-02): this Windows machine has no Docker, no PostgreSQL
 - [ ] Wire OCR into the operator console (upload/capture, auto-fill `vehicle_number`).
 - [x] Fix OCR regex: `INDIAN_PLATE_PATTERN` unanchored so plates inside OCR noise still match. Tests: `cd ocr-service && python -m pytest`.
 - [x] Immutable audit log: trigger in `schema.js` rejects UPDATE, DELETE and TRUNCATE on `audit_log` (tested in `smoke.test.js`). A DB superuser can still drop it.
-- [ ] Input validation (zod / express-validator) on lane, rate, vehicle routes.
+- [x] Input validation: `middleware/validate.js` (no new dependency) on lane, transaction, shift, rate and vehicle routes; bad input is 400, not 500. Plates normalized to `A-Z0-9` so spaced/lowercase plates match the blacklist. Unknown vehicle class is 400. Rates PATCH/DELETE now roll back before 404. Reports and auth routes not covered yet.
 - [ ] Plaza and lane CRUD.
 - [ ] Exceptions list on supervisor dashboard (resolve / void).
 - [x] Move `PATCH /api/lanes/:id/transition` to `/api/transactions/:id/transition` (`routes/transactions.js`); frontend `api.js` and simulator updated.
