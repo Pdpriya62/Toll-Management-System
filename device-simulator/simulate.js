@@ -90,7 +90,7 @@ async function transitionTransaction(transactionId, status) {
 }
 
 function connectSocket() {
-  socket = io(API_BASE, { transports: ['websocket', 'polling'] });
+  socket = io(API_BASE, { transports: ['websocket', 'polling'], auth: { token: authToken } });
 
   socket.on('connect', () => {
     console.log('Socket connected:', socket.id);

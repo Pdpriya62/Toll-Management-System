@@ -11,7 +11,7 @@ export function SocketProvider({ children, user }) {
 
   useEffect(() => {
     if (!user) return;
-    const s = io(API_BASE, { transports: ['websocket', 'polling'], autoConnect: true });
+    const s = io(API_BASE, { transports: ['websocket', 'polling'], autoConnect: true, auth: { token: localStorage.getItem('token') } });
     s.on('connect', () => { setConnected(true); console.log('Socket connected'); });
     s.on('disconnect', () => setConnected(false));
     setSocket(s);

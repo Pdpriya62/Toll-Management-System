@@ -47,6 +47,8 @@ Environment note (2026-12-02): this Windows machine has no Docker, no PostgreSQL
 - [x] `VITE_API_BASE` passed as Docker build arg (`frontend/Dockerfile` `ARG`, compose `build.args`).
 - [x] Rename `README (2).md` to `README.md`; document real run steps, logins and tests.
 
+- [x] Socket.io: handshake needs a valid JWT (live events carry plates); `join_supervisor` only for supervisors; lane events now also reach the supervisor room (the dashboard never live-updated before). Tests in `test/socket.test.js`.
+
 ### P3 — HLD stretch
 - [x] Blacklist and exempt enforced on `POST /api/lanes/event`: blacklisted plate is created as `EXCEPTION` with `exception_reason` (operator sees alert; only a supervisor can settle or void an `EXCEPTION`); listed exempt plate becomes `EXEMPT` with fee 0; `EXEMPT` refused for unlisted plates. Operator card gets a "Next vehicle" button (the form never came back before) and a `React.Fragment` crash fix.
 - [ ] Offline queue and replay on DB reconnect.

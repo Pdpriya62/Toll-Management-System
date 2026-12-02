@@ -1,10 +1,21 @@
 import { Server } from 'socket.io';
+import { verifyToken } from '../middleware/auth.js';
 
 let io;
 
 export function initSocket(server, origins) {
   io = new Server(server, {
     cors: { origin: origins, methods: ['GET', 'POST'] },
+  });
+
+  // Live events carry plate numbers: only logged-in users may connect.
+  io.use((socket, next) => {
+    try {
+      socket.user = verifyToken(socket.handshake.auth?.token);
+      next();
+    } catch {
+      next(new Error('unauthorized'));
+    }
   });
 
   io.on('connection', (socket) => {
@@ -16,6 +27,7 @@ export function initSocket(server, origins) {
     });
 
     socket.on('join_supervisor', () => {
+      if (socket.user.role !== 'supervisor') return;
       socket.join('supervisor');
       console.log(`Socket ${socket.id} joined supervisor room`);
     });
@@ -35,7 +47,7 @@ export function getIO() {
 
 export function emitLaneEvent(laneId, event, data) {
   if (!io) return;
-  io.to(`lane_${laneId}`).emit(event, data);
+  io.to(`lane_${laneId}`).to('supervisor').emit(event, data);
 }
 
 export function emitSupervisorEvent(event, data) {
