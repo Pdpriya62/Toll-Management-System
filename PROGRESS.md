@@ -16,7 +16,7 @@ Environment note (2026-12-02): this Windows machine has no Docker, no PostgreSQL
 ### P1 — half-built features
 - [x] Shift endpoints in `routes/shifts.js`: `POST /api/shifts/open`, `GET /api/shifts/current`, `POST /api/shifts/:id/close` (declared vs system cash/QR, variance). One open shift per operator (partial unique index). New transactions get `shift_id` of the operator's open shift. Tests in `test/shifts.test.js`. SQL verified by the PGlite smoke test.
 - [x] Shift UI in operator console (`ShiftPanel` in `OperatorLane.jsx`): open, close with declared cash/QR, shows variance. Builds; not clicked through in a browser yet. Lane status badge fixed (`OPEN` vs `open`).
-- [ ] Wire OCR into the operator console (upload/capture, auto-fill `vehicle_number`).
+- [x] OCR wired into the operator console (`components/PlateCapture.jsx`): photo upload or camera capture fills the plate and sends `evidence_ref` with the lane event. Verified in the browser e2e.
 - [x] Fix OCR regex: `INDIAN_PLATE_PATTERN` unanchored so plates inside OCR noise still match. Tests: `cd ocr-service && python -m pytest`.
 - [x] Immutable audit log: trigger in `schema.js` rejects UPDATE, DELETE and TRUNCATE on `audit_log` (tested in `smoke.test.js`). A DB superuser can still drop it.
 - [x] Input validation: `middleware/validate.js` (no new dependency) on lane, transaction, shift, rate and vehicle routes; bad input is 400, not 500. Plates normalized to `A-Z0-9` so spaced/lowercase plates match the blacklist. Unknown vehicle class is 400. Rates PATCH/DELETE now roll back before 404. Reports and auth routes not covered yet.
@@ -31,10 +31,10 @@ Environment note (2026-12-02): this Windows machine has no Docker, no PostgreSQL
 - [x] Plate crop saved to `EVIDENCE_DIR/<uuid>.jpg` (default `ocr-service/evidence/`, compose mounts `./evidence`), returned as `evidence_ref`. Uploads capped at 10 MB.
 - [ ] Simulator mode: pick image from `datasets/plates/`, call `/ocr`, post lane event with OCR plate + evidence.
 - [ ] Video source: `cv2.VideoCapture` on a file in `datasets/videos/`, sample every N frames.
-- [ ] Browser camera in operator console (`getUserMedia`) + upload-photo fallback; nginx `location /ocr/` proxy to `ocr-service:8001`.
+- [x] Browser camera (`getUserMedia`, works with webcam / OBS virtual camera / phone-as-webcam) + upload fallback; nginx `location /ocr/` and Vite dev proxy to the OCR service.
 - [ ] Vehicle class from image (YOLOv8 COCO) mapped to rate classes; flag mismatch vs operator-chosen class.
 - [x] Accuracy script `scripts/ocr_accuracy.py`: on 60 distinct plates, exact match 13.3% before tuning, 31.7% after; character accuracy 66.4%. `--scenes` measures localisation (9.5%). Tesseract is the ceiling; a trained OCR model (EasyOCR/PaddleOCR) is the next step if accuracy matters.
-- [ ] Synthetic Indian plate generator (PIL + blur/tilt/noise) for publishable demos and blacklist cases.
+- [x] Synthetic plate generator `scripts/synth_plates.py` (fake numbers, tilt/blur/lighting/noise). OCR exact match on 60 synthetic plates: 71.7%.
 - [ ] Seed 2–3 dataset plates into blacklist/exempt for demo.
 
 ### P2 — quality

@@ -1,20 +1,24 @@
 """Browser walkthrough of the running app (backend :3001, frontend :5173, seeded logins).
 
 Usage: pip install playwright && python -m playwright install chromium
+       python scripts/synth_plates.py   # once, for the OCR upload step
        python scripts/e2e_ui.py <screenshot-dir>
+Needs the OCR service on :8001 for the upload and camera steps.
 Writes to the database it runs against; use a dev DB.
 """
+import os
 import sys
 from playwright.sync_api import sync_playwright, expect
 
 sys.stdout.reconfigure(encoding='utf-8')
 OUT = sys.argv[1]
 BASE = 'http://localhost:5173'
+SYNTH = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'datasets', 'synthetic')
 errors = []
 
 
 def new_page(b, role):
-    ctx = b.new_context(viewport={'width': 1366, 'height': 900})
+    ctx = b.new_context(viewport={'width': 1366, 'height': 900}, permissions=['camera'])
     page = ctx.new_page()
     page.on('pageerror', lambda e: errors.append(f'{role} pageerror: {e}'))
     page.on('console', lambda m: m.type == 'error' and errors.append(f'{role} console: {m.text}'))
@@ -34,7 +38,8 @@ def step(name):
 
 
 with sync_playwright() as p:
-    b = p.chromium.launch()
+    # Fake camera so getUserMedia works headless.
+    b = p.chromium.launch(args=['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'])
 
     sup = new_page(b, 'supervisor')
     login(sup, 'supervisor', 'admin123')
@@ -52,6 +57,29 @@ with sync_playwright() as p:
         op.get_by_role('button', name='Open shift').click()
     expect(op.get_by_text('open', exact=False).first).to_be_visible()
     expect(op.get_by_role('button', name='Close shift')).to_be_visible(); step('shift opened')
+
+    import csv
+    first = next(csv.DictReader(open(os.path.join(SYNTH, 'labels.csv'))))
+    op.locator('input[type=file]').set_input_files(os.path.join(SYNTH, first['file']))
+    expect(op.get_by_role('status')).to_have_text('Read ' + first['plate_text'], timeout=20000)
+    assert op.input_value('#vehicleNumber') == first['plate_text']
+    step('photo upload fills plate ' + first['plate_text'])
+    op.get_by_role('button', name='Detect Vehicle').click()
+    expect(op.get_by_text('Plate: ' + first['plate_text'])).to_be_visible(); step('event created from OCR plate')
+    op.get_by_role('button', name='Validated').click(); op.wait_for_timeout(300)
+    op.get_by_role('button', name='Authorized').click(); op.wait_for_timeout(300)
+    op.get_by_role('button', name='Completed').click(); op.wait_for_timeout(300)
+    op.get_by_role('button', name='Settled').click(); op.wait_for_timeout(300)
+    op.get_by_role('button', name='Next vehicle').click()
+
+    op.get_by_role('button', name='Use camera').click()
+    expect(op.locator('video')).to_be_visible()
+    op.wait_for_timeout(1000)
+    op.get_by_role('button', name='Capture plate').click()
+    expect(op.get_by_role('status')).not_to_have_text('Reading plate...', timeout=20000)
+    step('camera capture sent to OCR: ' + op.get_by_role('status').inner_text())
+    op.get_by_role('button', name='Stop camera').click()
+    op.fill('#vehicleNumber', '')
 
     op.fill('#vehicleNumber', 'mh 12 ui 4321')
     op.get_by_role('button', name='Detect Vehicle').click()

@@ -8,6 +8,7 @@ export default defineConfig({
     proxy: {
       '/api': 'http://localhost:3001',
       '/socket.io': { target: 'http://localhost:3001', ws: true },
+      '/ocr': { target: 'http://localhost:8001', rewrite: (path) => path.replace(/^\/ocr/, '') },
     },
   },
 });

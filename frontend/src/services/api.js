@@ -11,6 +11,18 @@ async function request(path, options = {}) {
   return data;
 }
 
+// Same-origin path: nginx (Docker) and the Vite dev server proxy /ocr/ to the OCR service.
+const OCR_BASE = import.meta.env.VITE_OCR_BASE || '/ocr';
+
+export async function recognisePlate(blob) {
+  const body = new FormData();
+  body.append('file', blob, 'plate.jpg');
+  const res = await fetch(`${OCR_BASE}/ocr`, { method: 'POST', body });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.detail || `OCR failed (HTTP ${res.status})`);
+  return data;
+}
+
 export const api = {
   auth: {
     login: (username, password) => request('/api/auth/login', { method: 'POST', body: JSON.stringify({ username, password }) }),

@@ -1,6 +1,7 @@
 """Measure plate OCR against datasets/plates/labels.csv.
 
 Usage: python scripts/ocr_accuracy.py [--limit N] [--every K]
+       python scripts/ocr_accuracy.py --dir datasets/synthetic --every 1
        python scripts/ocr_accuracy.py --scenes [--limit N]
 Needs Tesseract on PATH and ocr-service/requirements.txt installed.
 Default: reads datasets/plates (already cropped to the plate), prints exact-match % and character accuracy.
@@ -69,11 +70,12 @@ def main():
     ap.add_argument('--limit', type=int, default=0, help='stop after N images (0 = all)')
     ap.add_argument('--every', type=int, default=3, help='use every K-th row; the set has 3 augmented copies per plate')
     ap.add_argument('--scenes', action='store_true', help='measure plate localisation on datasets/scenes instead')
+    ap.add_argument('--dir', default=PLATES, help='folder with labels.csv (file, plate_text) and images, e.g. datasets/synthetic')
     args = ap.parse_args()
     if args.scenes:
         return scenes(args.limit)
 
-    with open(os.path.join(PLATES, 'labels.csv'), newline='') as f:
+    with open(os.path.join(args.dir, 'labels.csv'), newline='') as f:
         rows = list(csv.DictReader(f))[::args.every]
     if args.limit:
         rows = rows[:args.limit]
@@ -81,7 +83,9 @@ def main():
     exact = chars = total_chars = 0
     start = time.time()
     for row in rows:
-        path = os.path.join(PLATES, 'images', row['file'])
+        path = os.path.join(args.dir, 'images', row['file'])
+        if not os.path.exists(path):
+            path = os.path.join(args.dir, row['file'])
         with open(path, 'rb') as f:
             result = recognise(f.read(), save_evidence=False)
         truth, got = row['plate_text'].upper(), result['plate_number']

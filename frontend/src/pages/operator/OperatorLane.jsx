@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, Fragment } from 'react';
 import { api } from '../../services/api';
 import { useSocket } from '../../context/SocketContext';
+import PlateCapture from '../../components/PlateCapture';
 
 const STATUS_ORDER = ['INITIATED', 'VALIDATED', 'AUTHORIZED', 'COMPLETED', 'SETTLED'];
 const STATUS_LABELS = {
@@ -236,6 +237,7 @@ export default function OperatorLane() {
   const [laneStatus, setLaneStatus] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [evidenceRef, setEvidenceRef] = useState(null);
   const { joinLane, onTransactionCreated, onTransactionUpdated } = useSocket();
 
   const fetchLaneStatus = useCallback(async () => {
@@ -278,8 +280,9 @@ export default function OperatorLane() {
     setLoading(true);
     setError('');
     try {
-      const txn = await api.lanes.event(laneId, vehicleClass, vehicleNumber, paymentMode);
+      const txn = await api.lanes.event(laneId, vehicleClass, vehicleNumber, paymentMode, evidenceRef || undefined);
       setCurrentTxn(txn);
+      setEvidenceRef(null);
     } catch (err) {
       setError(err.message);
     } finally {
@@ -357,6 +360,12 @@ export default function OperatorLane() {
               </select>
             </div>
           </div>
+          <PlateCapture
+            onResult={(r) => {
+              document.getElementById('vehicleNumber').value = r.plate_number || '';
+              setEvidenceRef(r.evidence_ref);
+            }}
+          />
           <div className="mt-4 flex gap-4">
             <button
               onClick={() => {
