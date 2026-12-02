@@ -96,7 +96,15 @@ router.get('/shift', authMiddleware, roleMiddleware('supervisor'), async (req, r
     const { shiftId } = req.query;
     if (!shiftId) return res.status(400).json({ error: 'shiftId required' });
 
-    const shift = await query('SELECT * FROM shifts WHERE id = $1', [shiftId]);
+    const shift = await query(
+      `SELECT s.*, u.username AS operator_name, l.lane_number, p.code AS plaza_code
+       FROM shifts s
+       LEFT JOIN users u ON s.operator_id = u.id
+       LEFT JOIN lanes l ON s.lane_id = l.id
+       LEFT JOIN plazas p ON s.plaza_id = p.id
+       WHERE s.id = $1`,
+      [shiftId]
+    );
     if (!shift.rows[0]) return res.status(404).json({ error: 'Shift not found' });
 
     const txns = await query(

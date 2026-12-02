@@ -163,6 +163,7 @@ export default function SupervisorReports() {
               <button onClick={fetchShift} disabled={loading || !shiftId} className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50">Load Shift</button>
             </div>
             {shiftReport && (
+              <>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <div className="bg-gray-50 rounded-lg p-4">
                   <h4 className="font-semibold text-gray-800 mb-3">Shift Info</h4>
@@ -225,6 +226,7 @@ export default function SupervisorReports() {
                   </table>
                 </div>
               </div>
+              </>
             )}
           </div>
         )}
